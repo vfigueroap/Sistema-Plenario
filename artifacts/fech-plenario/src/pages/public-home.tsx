@@ -1054,7 +1054,7 @@ function MocionFila({ topic: t, pleno, fecha }: { topic: AdminHistoryTopic; plen
         <div className="space-y-4">
           <span className={`inline-block px-2 py-0.5 text-[10px] font-bold tracking-wider text-white ${bg}`}>{label}</span>
           {t.type === "mocion" && ok === null && (
-            <p className="text-sm text-muted-foreground">Falta el registro de asistencia al cierre de la votación.</p>
+            <p className="text-sm text-muted-foreground">Faltan datos para calcular el resultado de la votación.</p>
           )}
           {t.detail && (
             <div className="border-l-[3px] border-blue-700 bg-gray-50 px-3 py-2">

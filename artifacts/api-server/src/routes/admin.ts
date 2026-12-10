@@ -1,11 +1,12 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   usersTable,
   plenariasTable,
   attendanceTable,
   topicsTable,
+  topicEstamentosTable,
   topicCandidatesTable,
   votesTable,
   justifiedAbsencesTable,
@@ -154,6 +155,10 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
     .select()
     .from(topicsTable)
     .where(eq(topicsTable.sessionId, sessionId));
+  const restrictions = topics.length
+    ? await db.select().from(topicEstamentosTable)
+        .where(inArray(topicEstamentosTable.voteTopicId, topics.map((topic) => topic.id)))
+    : [];
 
   const rawMembers = await db.select().from(usersTable).where(eq(usersTable.rol, "miembro"));
   const attendanceRows = await db
@@ -236,15 +241,22 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
       continue;
     }
 
+    const eligibleGroups = new Set(restrictions
+      .filter((row) => row.voteTopicId === topic.id)
+      .map((row) => row.estamentoName));
+    const useAlt = topic.weightSource === "alt";
+    const eligibleMembers = allMembers
+      .filter((m) => m.active && (eligibleGroups.size === 0 || (m.group !== null && eligibleGroups.has(m.group))))
+      .map((m) => ({ ...m, votingWeight: useAlt ? m.votingWeightAlt : m.votingWeight }));
     const { weights, percentages, approved } = computeTopicResult(
       topic.status,
       topicVotes,
-      allMembers,
+      eligibleMembers,
       attendeeIds,
       checkedOutIds,
       topic.weighted,
       topic.electorateSnapshot,
-      topic.weightSource === "alt",
+      useAlt,
     );
     const resultado = approved === null
       ? "POR VERIFICAR"

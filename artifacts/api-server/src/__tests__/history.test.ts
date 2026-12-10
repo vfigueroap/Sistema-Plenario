@@ -222,7 +222,8 @@ describe("GET /history/sessions (admin)", () => {
     expect(topic!.weights.contra).toBe(3);
     expect(topic!.weights.abstención).toBe(1);
     expect(topic!.voteCount).toBe(4);
-    expect(topic!.approved).toBeNull();
+    // 13 is more than half the 21 weight recorded as votes or present without a vote.
+    expect(topic!.approved).toBe(true);
   });
 });
 
@@ -292,7 +293,7 @@ describe("GET /history/me (member)", () => {
     expect(topic!.weights.contra).toBe(3);
     expect(topic!.weights.abstención).toBe(1);
     expect(topic!.voteCount).toBe(4);
-    expect(topic!.approved).toBeNull();
+    expect(topic!.approved).toBe(true);
   });
 });
 

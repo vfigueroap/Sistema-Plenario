@@ -95,18 +95,26 @@ describe("computeTopicResult", () => {
     expect(result.percentages.total).toBe(100);
   });
 
-  it("leaves historical approval unverified without attendance captured at closure", () => {
+  it("calculates historical approval from the recorded ballots and non-voters", () => {
     const votes: VoteLike[] = [
       { userId: 1, option: "favor", weightAtVote: "5" },
       { userId: 2, option: "contra", weightAtVote: "3" },
     ];
-    const attendeeIds = new Set([1, 2]);
+    const attendeeIds = new Set([1, 2, 4]);
 
     const result = computeTopicResult("cerrado", votes, members, attendeeIds);
 
-    expect(result.approved).toBeNull();
+    expect(result.approved).toBe(false);
     expect(result.weights.favor).toBe(5);
     expect(result.weights.contra).toBe(3);
+    expect(result.weights.sinVoto).toBe(5);
+    expect(result.weights.ausente).toBe(1);
+  });
+
+  it("counts attendees rather than their weights in an unweighted motion", () => {
+    const votes = [{ userId: 1, option: "favor", weightAtVote: "70" }];
+    const result = computeTopicResult("cerrado", votes, members, new Set([1, 2]), new Set(), false);
+    expect(result.approved).toBe(false);
   });
 
   it("leaves approved=null while the topic is still open", () => {
@@ -234,8 +242,8 @@ describe("computeTopicResult", () => {
     { title: "exactly half with an abstention", favor: "0.3", other: ["0.1", "0.2"], attendance: [1, 2, 3], approved: false },
     { title: "less than half with a non-voter", favor: "4", other: ["3", "3"], attendance: [1, 2, 3, 4], approved: false },
     { title: "over half with an absent non-voter", favor: "4", other: ["3", "3"], attendance: [1, 2], approved: true },
-    { title: "no eligible attendees", favor: "4", other: ["3", "3"], attendance: [9], approved: false },
-  ])("recalculates a historical motion from its closing attendance: $title", ({ favor, other, attendance, approved }) => {
+    { title: "ballots still count without attendance rows", favor: "4", other: ["3", "3"], attendance: [], approved: true },
+  ])("applies the majority to recorded votes and present non-voters: $title", ({ favor, other, attendance, approved }) => {
     const electorate = {
       capturedAt: "2026-12-10T21:00:00Z",
       members: [favor, ...other, "3"].map((weight, index) => ({
@@ -253,7 +261,7 @@ describe("computeTopicResult", () => {
     expect(computeTopicResult("cerrado", [], [], new Set(), new Set(), true, electorate).approved).toBe(approved);
   });
 
-  it("keeps a retired ballot in the totals while excluding it from the present-majority decision", () => {
+  it("counts a ballot cast before retirement toward the majority", () => {
     const electorate = {
       capturedAt: "2026-12-10T21:00:00Z",
       members: members.map((member) => ({
@@ -268,7 +276,7 @@ describe("computeTopicResult", () => {
       ],
     };
     const result = computeTopicResult("cerrado", [], [], new Set(), new Set(), true, electorate);
-    expect(result.approved).toBe(false);
+    expect(result.approved).toBe(true);
     expect(result.weights.favor).toBe(5);
   });
 });

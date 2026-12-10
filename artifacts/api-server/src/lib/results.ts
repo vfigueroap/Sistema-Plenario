@@ -36,7 +36,7 @@ interface MemberLike {
  * Only members passed in `members` count toward sinVoto/ausente — callers must pass
  * the eligible-estamento subset so restricted votations use the right denominator.
  * Retirement excludes non-voters from later opportunities, never recorded votes.
- * Closed motions require the electorate captured at closure to verify approval.
+ * Approval uses the recorded votes and eligible attendees who did not vote.
  */
 export function computeTopicResult(
   topicStatus: string,
@@ -54,16 +54,13 @@ export function computeTopicResult(
     attendeeIds = new Set(snapshot.attendeeIds);
     checkedOutIds = new Set(snapshot.checkedOutIds);
   }
-  const verifyApproval = topicStatus === "cerrado" && snapshot != null;
-  const votesByMember = new Map(votesForTopic.map((vote) => [vote.userId, vote]));
+  const voterIds = new Set(votesForTopic.map((vote) => vote.userId));
 
   let favor = 0;
   let contra = 0;
   let abstención = 0;
   let sinVoto = 0;
   let ausente = 0;
-  let presentUnits = 0;
-  let presentFavorUnits = 0;
 
   for (const vote of votesForTopic) {
     const w = weighted ? parseFloat(vote.weightAtVote) : 1;
@@ -73,20 +70,10 @@ export function computeTopicResult(
   }
 
   for (const member of members) {
-    if (checkedOutIds.has(member.id)) continue;
-    const vote = votesByMember.get(member.id);
-    const present = attendeeIds.has(member.id);
-    const w = weighted ? parseFloat(vote?.weightAtVote ?? member.votingWeight) : 1;
-    if (!vote) {
-      if (present) sinVoto += w;
-      else ausente += w;
-    }
-    if (verifyApproval && present) {
-      // The database stores four decimal places. Compare integer weights so an exact tie stays a tie.
-      const units = Math.round(w * 10_000);
-      presentUnits += units;
-      if (vote?.option === "favor") presentFavorUnits += units;
-    }
+    if (checkedOutIds.has(member.id) || voterIds.has(member.id)) continue;
+    const w = weighted ? parseFloat(member.votingWeight) : 1;
+    if (attendeeIds.has(member.id)) sinVoto += w;
+    else ausente += w;
   }
 
   const total = favor + contra + abstención + sinVoto + ausente;
@@ -102,7 +89,12 @@ export function computeTopicResult(
     total: 100,
   };
 
-  const approved = verifyApproval ? presentFavorUnits * 2 > presentUnits : null;
+  // Scale the four-decimal weights before comparing so an exact 50% stays a tie.
+  const favorUnits = Math.round(favor * 10_000);
+  const otherPresentUnits = [contra, abstención, sinVoto]
+    .reduce((sum, weight) => sum + Math.round(weight * 10_000), 0);
+  const hasResult = topicStatus === "cerrado" && (snapshot != null || votesForTopic.length > 0);
+  const approved = hasResult ? favorUnits > otherPresentUnits : null;
 
   return { weights, percentages, approved, voteCount: votesForTopic.length };
 }
