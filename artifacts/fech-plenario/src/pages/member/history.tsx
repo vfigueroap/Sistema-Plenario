@@ -155,6 +155,9 @@ function HistoricoTab() {
                               {t.approved ? "APROBADO" : "RECHAZADO"}
                             </Badge>
                           )}
+                          {t.type === "mocion" && t.status === "cerrado" && t.approved === null && (
+                            <Badge variant="outline" className="text-[10px]">POR VERIFICAR</Badge>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">

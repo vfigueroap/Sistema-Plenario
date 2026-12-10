@@ -95,7 +95,7 @@ describe("computeTopicResult", () => {
     expect(result.percentages.total).toBe(100);
   });
 
-  it("marks approved=true when favor outweighs contra on a closed topic", () => {
+  it("leaves historical approval unverified without attendance captured at closure", () => {
     const votes: VoteLike[] = [
       { userId: 1, option: "favor", weightAtVote: "5" },
       { userId: 2, option: "contra", weightAtVote: "3" },
@@ -104,32 +104,9 @@ describe("computeTopicResult", () => {
 
     const result = computeTopicResult("cerrado", votes, members, attendeeIds);
 
-    expect(result.approved).toBe(true);
-  });
-
-  it("marks approved=false when contra outweighs favor on a closed topic", () => {
-    const votes: VoteLike[] = [
-      { userId: 1, option: "favor", weightAtVote: "3" },
-      { userId: 2, option: "contra", weightAtVote: "5" },
-    ];
-    const attendeeIds = new Set([1, 2]);
-
-    const result = computeTopicResult("cerrado", votes, members, attendeeIds);
-
-    expect(result.approved).toBe(false);
-  });
-
-  it("treats a tie as not approved (favor must strictly exceed contra)", () => {
-    const votes: VoteLike[] = [
-      { userId: 1, option: "favor", weightAtVote: "4" },
-      { userId: 2, option: "contra", weightAtVote: "4" },
-    ];
-    const attendeeIds = new Set([1, 2]);
-
-    const result = computeTopicResult("cerrado", votes, members, attendeeIds);
-
-    expect(result.weights.favor).toBe(result.weights.contra);
-    expect(result.approved).toBe(false);
+    expect(result.approved).toBeNull();
+    expect(result.weights.favor).toBe(5);
+    expect(result.weights.contra).toBe(3);
   });
 
   it("leaves approved=null while the topic is still open", () => {
@@ -166,8 +143,10 @@ describe("computeTopicResult", () => {
     expect(result.voteCount).toBe(0);
   });
 
-  it("no votes on a closed topic results in not approved (0 favor vs 0 contra)", () => {
-    const result = computeTopicResult("cerrado", [], members, new Set());
+  it("does not approve a closed motion with a record of zero eligible attendees", () => {
+    const result = computeTopicResult("cerrado", [], members, new Set(), new Set(), true, {
+      capturedAt: "2026-12-10T21:00:00Z", members: [], attendeeIds: [], checkedOutIds: [], votes: [],
+    });
 
     expect(result.approved).toBe(false);
   });
@@ -225,10 +204,22 @@ describe("computeTopicResult", () => {
   });
 
   it("does not flip a closed motion's approval when its voter retires", () => {
-    const votes = [{ userId: 1, option: "favor", weightAtVote: "5" }, { userId: 2, option: "contra", weightAtVote: "3" }];
     const roster = members.slice(0, 2);
-    const before = computeTopicResult("cerrado", votes, roster, new Set([1, 2]));
-    const after = computeTopicResult("cerrado", votes, roster, new Set([2]), new Set([1]));
+    const electorate = {
+      capturedAt: "2026-12-10T21:00:00Z",
+      members: roster.map((member) => ({
+        ...member, displayName: "", username: "", group: null, faculty: null,
+        votingWeightAlt: member.votingWeight,
+      })),
+      attendeeIds: [1, 2],
+      checkedOutIds: [],
+      votes: [
+        { userId: 1, candidateId: null, option: "favor", weightAtVote: "5" },
+        { userId: 2, candidateId: null, option: "contra", weightAtVote: "3" },
+      ],
+    };
+    const before = computeTopicResult("cerrado", [], roster, new Set([1, 2]), new Set(), true, electorate);
+    const after = computeTopicResult("cerrado", [], roster, new Set([2]), new Set([1]), true, electorate);
     expect(after).toEqual(before);
     expect(after.approved).toBe(true);
   });
@@ -237,6 +228,48 @@ describe("computeTopicResult", () => {
     const result = computeTopicResult("abierto", [], members.slice(0, 2), new Set([1]), new Set([2]));
     expect(result.weights.total).toBe(2);
     expect(result.weights.sinVoto).toBe(2);
+  });
+
+  it.each([
+    { title: "exactly half with an abstention", favor: "0.3", other: ["0.1", "0.2"], attendance: [1, 2, 3], approved: false },
+    { title: "less than half with a non-voter", favor: "4", other: ["3", "3"], attendance: [1, 2, 3, 4], approved: false },
+    { title: "over half with an absent non-voter", favor: "4", other: ["3", "3"], attendance: [1, 2], approved: true },
+    { title: "no eligible attendees", favor: "4", other: ["3", "3"], attendance: [9], approved: false },
+  ])("recalculates a historical motion from its closing attendance: $title", ({ favor, other, attendance, approved }) => {
+    const electorate = {
+      capturedAt: "2026-12-10T21:00:00Z",
+      members: [favor, ...other, "3"].map((weight, index) => ({
+        id: index + 1, displayName: "", username: "", group: null, faculty: null,
+        votingWeight: weight, votingWeightAlt: weight,
+      })),
+      attendeeIds: attendance,
+      checkedOutIds: [],
+      votes: [
+        { userId: 1, candidateId: null, option: "favor", weightAtVote: favor },
+        { userId: 2, candidateId: null, option: "contra", weightAtVote: other[0]! },
+        ...(attendance.includes(3) ? [{ userId: 3, candidateId: null, option: "abstención", weightAtVote: other[1]! }] : []),
+      ],
+    };
+    expect(computeTopicResult("cerrado", [], [], new Set(), new Set(), true, electorate).approved).toBe(approved);
+  });
+
+  it("keeps a retired ballot in the totals while excluding it from the present-majority decision", () => {
+    const electorate = {
+      capturedAt: "2026-12-10T21:00:00Z",
+      members: members.map((member) => ({
+        ...member, displayName: "", username: "", group: null, faculty: null,
+        votingWeightAlt: member.votingWeight,
+      })),
+      attendeeIds: [2],
+      checkedOutIds: [1],
+      votes: [
+        { userId: 1, candidateId: null, option: "favor", weightAtVote: "5" },
+        { userId: 2, candidateId: null, option: "contra", weightAtVote: "3" },
+      ],
+    };
+    const result = computeTopicResult("cerrado", [], [], new Set(), new Set(), true, electorate);
+    expect(result.approved).toBe(false);
+    expect(result.weights.favor).toBe(5);
   });
 });
 

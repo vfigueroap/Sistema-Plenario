@@ -729,6 +729,11 @@ function PublicTopicCard({ topic: t }: { topic: AdminHistoryTopic }) {
             {t.approved ? "APROBADO" : "RECHAZADO"}
           </span>
         )}
+        {t.type === "mocion" && t.status === "cerrado" && t.approved === null && (
+          <span className="shrink-0 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white bg-violet-700">
+            POR VERIFICAR
+          </span>
+        )}
       </div>
       {t.detail && (
         <div className="mb-3 border-l-[3px] border-blue-700 bg-gray-50 px-3 py-2">
@@ -1021,7 +1026,9 @@ function MocionFila({ topic: t, pleno, fecha }: { topic: AdminHistoryTopic; plen
   const ok = t.approved;
   const Icon = ok === null ? MinusCircle : ok ? CheckCircle2 : XCircle;
   const color = ok === null ? "text-violet-700" : ok ? "text-emerald-700" : "text-red-700";
-  const label = ok === null ? "RESUELTA" : ok ? "APROBADA" : "RECHAZADA";
+  const label = ok === null
+    ? t.type === "candidato" ? "RESUELTA" : "POR VERIFICAR"
+    : ok ? "APROBADA" : "RECHAZADA";
   const bg = ok === null ? "bg-violet-700" : ok ? "bg-emerald-700" : "bg-red-700";
   return (
     <Dialog>
@@ -1046,6 +1053,9 @@ function MocionFila({ topic: t, pleno, fecha }: { topic: AdminHistoryTopic; plen
         </DialogHeader>
         <div className="space-y-4">
           <span className={`inline-block px-2 py-0.5 text-[10px] font-bold tracking-wider text-white ${bg}`}>{label}</span>
+          {t.type === "mocion" && ok === null && (
+            <p className="text-sm text-muted-foreground">Falta el registro de asistencia al cierre de la votación.</p>
+          )}
           {t.detail && (
             <div className="border-l-[3px] border-blue-700 bg-gray-50 px-3 py-2">
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-blue-700">Detalle de la moción</div>

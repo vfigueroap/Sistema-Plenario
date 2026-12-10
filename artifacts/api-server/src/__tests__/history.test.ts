@@ -108,7 +108,7 @@ beforeAll(async () => {
   mAbsentId = await mk("absent", "6");
   mRetiredId = await mk("retired", "8");
 
-  // A closed session so the topic's approved flag is computed (favor > contra).
+  // A closed historical session without a topic-level attendance snapshot.
   const [session] = await db
     .insert(plenariasTable)
     .values({
@@ -222,8 +222,7 @@ describe("GET /history/sessions (admin)", () => {
     expect(topic!.weights.contra).toBe(3);
     expect(topic!.weights.abstención).toBe(1);
     expect(topic!.voteCount).toBe(4);
-    // Closed topic, favor (13) > contra (3) -> approved.
-    expect(topic!.approved).toBe(true);
+    expect(topic!.approved).toBeNull();
   });
 });
 
@@ -293,7 +292,7 @@ describe("GET /history/me (member)", () => {
     expect(topic!.weights.contra).toBe(3);
     expect(topic!.weights.abstención).toBe(1);
     expect(topic!.voteCount).toBe(4);
-    expect(topic!.approved).toBe(true);
+    expect(topic!.approved).toBeNull();
   });
 });
 

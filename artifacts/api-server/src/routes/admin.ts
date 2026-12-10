@@ -236,7 +236,7 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
       continue;
     }
 
-    const { weights, percentages } = computeTopicResult(
+    const { weights, percentages, approved } = computeTopicResult(
       topic.status,
       topicVotes,
       allMembers,
@@ -246,12 +246,9 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
       topic.electorateSnapshot,
       topic.weightSource === "alt",
     );
-    const resultado =
-      weights.favor > weights.contra
-        ? "APROBADO"
-        : weights.contra > weights.favor
-          ? "RECHAZADO"
-          : "EMPATE";
+    const resultado = approved === null
+      ? "POR VERIFICAR"
+      : approved ? "APROBADO" : "RECHAZADO";
 
     rows.push([
       topic.title,
