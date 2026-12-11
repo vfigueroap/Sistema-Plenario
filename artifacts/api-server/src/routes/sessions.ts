@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, plenariasTable, attendanceTable, topicsTable } from "@workspace/db";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { emitSessionEvent, emitLobbyEvent } from "../lib/realtime";
-import { snapshotSessionWeights } from "../lib/sessionWeights";
+import { lockCouncilWeights, redistributeSessionCouncilWeights, snapshotSessionWeights } from "../lib/sessionWeights";
 import { randomBytes } from "crypto";
 import { captureElectorate } from "../lib/electorate";
 import { sendShared } from "../lib/shared-cache";
@@ -51,6 +51,7 @@ router.post("/sessions", requireAdmin, async (req, res): Promise<void> => {
   }
 
   const sessionCode = generateSessionCode();
+  await lockCouncilWeights();
   const [session] = await db
     .insert(plenariasTable)
     .values({
@@ -153,6 +154,7 @@ router.patch("/sessions/:id", requireAdmin, async (req, res): Promise<void> => {
   const updates: Record<string, unknown> = {};
   if (title !== undefined) updates.title = title;
   if (status !== undefined) updates.status = status;
+  if (status === "abierta") await lockCouncilWeights();
 
   // Horario oficial. Solo una apertura declarada oficial abre el reloj; las
   // aperturas de prueba o preparación no suman horas al registro del pleno.
@@ -183,6 +185,15 @@ router.patch("/sessions/:id", requireAdmin, async (req, res): Promise<void> => {
     const [current] = await tx.select().from(plenariasTable)
       .where(eq(plenariasTable.id, id)).for("update");
     if (!current) return null;
+    if (status === "abierta" && current.status !== "abierta" && current.officialStartAt === null) {
+      const { rows } = await tx.execute(sql`
+        SELECT NOT EXISTS (SELECT 1 FROM attendance WHERE session_id = ${id})
+          AND NOT EXISTS (SELECT 1 FROM vote_topics t WHERE t.session_id = ${id} AND (
+            t.electorate_snapshot IS NOT NULL OR EXISTS (SELECT 1 FROM votes WHERE vote_topic_id = t.id)
+          )) AS fresh
+      `);
+      if (rows[0]?.fresh === true) await redistributeSessionCouncilWeights(id);
+    }
     if (status === "cerrada") {
       const openTopics = await tx.select().from(topicsTable)
         .where(and(eq(topicsTable.sessionId, id), eq(topicsTable.status, "abierto")))

@@ -1,5 +1,6 @@
-import { sql, eq } from "drizzle-orm";
-import { db, sessionWeightsTable } from "@workspace/db";
+import { and, eq, sql } from "drizzle-orm";
+import { db, plenariasTable, sessionWeightsTable, usersTable } from "@workspace/db";
+import { COUNCIL_GROUP, distributeCouncilWeights } from "./councilWeights";
 
 // Per-session frozen voting weights. Every session gets a snapshot of all
 // members' weights at creation time; later weight edits never retro-affect an
@@ -48,6 +49,16 @@ export function applySessionWeights<
 }
 
 // Effective frozen weight for one member (used when freezing weight_at_vote).
+export function isInSessionRoster(
+  member: { id: number; active: boolean; group: string | null },
+  weights: SessionWeightMap | undefined,
+  historical: boolean,
+): boolean {
+  const weight = weights?.get(member.id);
+  if (historical && member.group === COUNCIL_GROUP && weight) return Number(weight.weight) > 0;
+  return member.active;
+}
+
 export function sessionWeightFor(
   weights: SessionWeightMap,
   userId: number,
@@ -66,6 +77,47 @@ export async function snapshotSessionWeights(sessionId: number): Promise<void> {
     SELECT ${sessionId}, id, voting_weight, voting_weight_alt FROM users
     ON CONFLICT (session_id, user_id) DO NOTHING
   `);
+  await redistributeSessionCouncilWeights(sessionId);
+}
+
+// Callers hold the session row lock when editing an existing session.
+export async function redistributeSessionCouncilWeights(sessionId: number): Promise<void> {
+  const councillors = await db.select({
+    id: usersTable.id, active: usersTable.active, weightAlt: usersTable.votingWeightAlt,
+  }).from(usersTable).where(and(
+    eq(usersTable.rol, "miembro"),
+    eq(usersTable.group, COUNCIL_GROUP),
+    sql`(
+      ${usersTable.createdAt} <= (SELECT created_at FROM plenarias WHERE id = ${sessionId})
+      OR EXISTS (
+        SELECT 1 FROM attendance WHERE session_id = ${sessionId} AND user_id = ${usersTable.id}
+      )
+    )`,
+  ));
+  if (councillors.length === 0) return;
+  const weights = distributeCouncilWeights(councillors);
+  await db.insert(sessionWeightsTable).values(councillors.map((member) => ({
+    sessionId,
+    userId: member.id,
+    weight: weights.get(member.id)!,
+    weightAlt: member.weightAlt,
+  }))).onConflictDoUpdate({
+    target: [sessionWeightsTable.sessionId, sessionWeightsTable.userId],
+    set: { weight: sql`excluded.weight` },
+    setWhere: sql`${sessionWeightsTable.weight} IS DISTINCT FROM excluded.weight`,
+  });
+}
+
+export async function lockCouncilWeights(): Promise<void> {
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(
+    'plenario:council-weights:' || coalesce(current_setting('app.institution_id', true), ''), 0
+  ))`);
+}
+
+export async function lockOpenSessionsForWeights(): Promise<number[]> {
+  const sessions = await db.select({ id: plenariasTable.id }).from(plenariasTable)
+    .where(eq(plenariasTable.status, "abierta")).orderBy(plenariasTable.id).for("update");
+  return sessions.map((session) => session.id);
 }
 
 // Late-created member joining an older open session: freeze their weights at

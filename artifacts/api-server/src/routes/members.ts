@@ -1,18 +1,21 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
-import { eq, sql, and, isNull } from "drizzle-orm";
-import { db, usersTable, attendanceTable, plenariasTable } from "@workspace/db";
+import { eq, sql, and, inArray, isNull } from "drizzle-orm";
+import { db, usersTable, attendanceTable, plenariasTable, sessionWeightsTable } from "@workspace/db";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { disconnectUser, evictUserFromSession, emitSessionEvent, emitUserEvent } from "../lib/realtime";
 import { rateLimitClear } from "../lib/rate-limit";
 import { validatePassword } from "../lib/password-policy";
 import { purgeUserSessions } from "../lib/session-purge";
+import { COUNCIL_GROUP, distributeCouncilWeights } from "../lib/councilWeights";
+import { lockCouncilWeights, lockOpenSessionsForWeights, redistributeSessionCouncilWeights } from "../lib/sessionWeights";
 
 const router: IRouter = Router();
 
 router.get("/members", requireAuth, async (req, res): Promise<void> => {
   const isAdmin = req.session.rol === "admin";
   const members = await db.select().from(usersTable).orderBy(usersTable.displayName);
+  const councilWeights = distributeCouncilWeights(members.filter((m) => m.rol === "miembro" && m.group === COUNCIL_GROUP));
   res.json(
     members.map((m) => ({
       id: m.id,
@@ -23,7 +26,7 @@ router.get("/members", requireAuth, async (req, res): Promise<void> => {
       campus: m.campus,
       email: isAdmin ? m.email : null,
       password: null,
-      votingWeight: parseFloat(m.votingWeight),
+      votingWeight: m.active ? parseFloat(councilWeights.get(m.id) ?? m.votingWeight) : 0,
       votingWeightAlt: parseFloat(m.votingWeightAlt),
       active: m.active,
       rol: m.rol,
@@ -212,13 +215,15 @@ router.patch("/members/:id", requireAdmin, async (req, res): Promise<void> => {
     return;
   }
 
+  const { displayName, username, group, faculty, campus, votingWeight, votingWeightAlt, active } = req.body;
+  const changesRoster = active !== undefined || group !== undefined;
+  if (changesRoster) await lockCouncilWeights();
   const [target] = await db.select().from(usersTable).where(eq(usersTable.id, id));
   if (!target) {
     res.status(404).json({ error: "Miembro no encontrado" });
     return;
   }
 
-  const { displayName, username, group, faculty, campus, votingWeight, votingWeightAlt, active } = req.body;
   const updates: Record<string, unknown> = {};
 
   if (displayName !== undefined) {
@@ -257,6 +262,10 @@ router.patch("/members/:id", requireAdmin, async (req, res): Promise<void> => {
   }
 
   if (votingWeight !== undefined) {
+    if ((updates.group === undefined ? target.group : updates.group) === COUNCIL_GROUP && target.rol === "miembro") {
+      res.status(400).json({ error: "La ponderación de las consejerías se reparte automáticamente" });
+      return;
+    }
     const parsed = Number(votingWeight);
     if (isNaN(parsed) || parsed < 0) {
       res.status(400).json({ error: "Ponderación inválida" });
@@ -291,6 +300,11 @@ router.patch("/members/:id", requireAdmin, async (req, res): Promise<void> => {
     return;
   }
 
+  const councilChanged = target.rol === "miembro"
+    && (target.group === COUNCIL_GROUP || updates.group === COUNCIL_GROUP)
+    && ((updates.active !== undefined && updates.active !== target.active) ||
+        (updates.group !== undefined && updates.group !== target.group));
+  const openSessionIds = councilChanged || deactivating ? await lockOpenSessionsForWeights() : [];
   let updated;
   try {
     [updated] = await db
@@ -310,23 +324,17 @@ router.patch("/members/:id", requireAdmin, async (req, res): Promise<void> => {
   // attending so their weight leaves every present/total tally immediately, and
   // evict their live sockets from those session rooms.
   if (deactivating) {
-    const activeAttendance = await db
-      .select({ sessionId: attendanceTable.sessionId })
-      .from(attendanceTable)
-      .where(and(eq(attendanceTable.userId, id), isNull(attendanceTable.checkedOutAt)));
-    if (activeAttendance.length > 0) {
-      await db
-        .update(attendanceTable)
-        .set({ checkedOutAt: new Date() })
-        .where(and(eq(attendanceTable.userId, id), isNull(attendanceTable.checkedOutAt)));
+    if (openSessionIds.length > 0) {
+      const activeAttendance = await db.update(attendanceTable).set({ checkedOutAt: new Date() })
+        .where(and(eq(attendanceTable.userId, id), isNull(attendanceTable.checkedOutAt),
+          inArray(attendanceTable.sessionId, openSessionIds)))
+        .returning({ sessionId: attendanceTable.sessionId });
       for (const row of activeAttendance) {
         await evictUserFromSession(row.sessionId, id);
         emitSessionEvent(row.sessionId, "attendance:changed");
       }
     }
-    // Signal the member directly so the AuthGuard flips to the "cuenta
-    // inhabilitada" screen instantly — the account is still connected (only a
-    // delete disconnects), and they may not be in any session room.
+    await purgeUserSessions(id);
     emitUserEvent(id, "access:changed");
     req.log.info({ userId: id }, "member deactivated by admin");
   } else if (active === true && target.active === false) {
@@ -335,6 +343,17 @@ router.patch("/members/:id", requireAdmin, async (req, res): Promise<void> => {
     // next /auth/me refetch.
     emitUserEvent(id, "access:changed");
     req.log.info({ userId: id }, "member reactivated by admin");
+  }
+
+  if (councilChanged) {
+    for (const sessionId of openSessionIds) {
+      if (updated.group !== COUNCIL_GROUP) {
+        await db.update(sessionWeightsTable).set({ weight: updated.votingWeight })
+          .where(and(eq(sessionWeightsTable.sessionId, sessionId), eq(sessionWeightsTable.userId, id)));
+      }
+      await redistributeSessionCouncilWeights(sessionId);
+      emitSessionEvent(sessionId, "attendance:changed");
+    }
   }
 
   res.json({
@@ -346,7 +365,7 @@ router.patch("/members/:id", requireAdmin, async (req, res): Promise<void> => {
     campus: updated.campus,
     email: updated.email,
     password: null,
-    votingWeight: parseFloat(updated.votingWeight),
+    votingWeight: updated.active ? parseFloat(updated.votingWeight) : 0,
     votingWeightAlt: parseFloat(updated.votingWeightAlt),
     active: updated.active,
     rol: updated.rol,

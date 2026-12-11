@@ -27,6 +27,50 @@ interface MemberLike {
   votingWeight: string;
 }
 
+export interface AttendanceTimes {
+  userId: number;
+  timestamp: Date | string;
+  checkedOutAt: Date | string | null;
+}
+
+export interface OpeningPresence {
+  attendeeIds: Set<number>;
+  checkedOutIds: Set<number>;
+}
+
+const asTime = (value: Date | string) => new Date(value).getTime();
+
+/** Moment the first vote was cast, which is when the votación was already open. */
+export function firstVoteTime(votes: { timestamp?: Date | string | null }[]): Date | null {
+  let first: number | null = null;
+  for (const vote of votes) {
+    if (!vote.timestamp) continue;
+    const time = asTime(vote.timestamp);
+    if (Number.isFinite(time) && (first === null || time < first)) first = time;
+  }
+  return first === null ? null : new Date(first);
+}
+
+/**
+ * Who was in the room when the votación opened, rebuilt from the attendance
+ * rows (arrival and retirement times). Anyone who arrived later is absent for
+ * that motion, and anyone who had already retired is left out of it.
+ * Returns null when nothing can be reconstructed, so callers keep their
+ * existing attendance.
+ */
+export function presenceWhenOpened(rows: AttendanceTimes[], openedAt: Date | null): OpeningPresence | null {
+  if (!openedAt) return null;
+  const at = openedAt.getTime();
+  const attendeeIds = new Set<number>();
+  const checkedOutIds = new Set<number>();
+  for (const row of rows) {
+    if (asTime(row.timestamp) > at) continue;
+    if (row.checkedOutAt !== null && asTime(row.checkedOutAt) <= at) checkedOutIds.add(row.userId);
+    else attendeeIds.add(row.userId);
+  }
+  return attendeeIds.size === 0 ? null : { attendeeIds, checkedOutIds };
+}
+
 /**
  * Compute a motion's weighted results from pre-fetched data.
  * Vote weights use the frozen weight_at_vote; non-voters use current weight.
@@ -37,6 +81,7 @@ interface MemberLike {
  * the eligible-estamento subset so restricted votations use the right denominator.
  * Retirement excludes non-voters from later opportunities, never recorded votes.
  * Approval uses the recorded votes and eligible attendees who did not vote.
+ * When `opening` is given, "attendee" means present when the votación opened.
  */
 export function computeTopicResult(
   topicStatus: string,
@@ -47,12 +92,17 @@ export function computeTopicResult(
   weighted = true,
   snapshot?: ElectorateSnapshot | null,
   useAlt = false,
+  opening?: OpeningPresence | null,
 ): TopicResultData {
   if (snapshot) {
     votesForTopic = snapshot.votes;
     members = snapshot.members.map((m) => ({ ...m, votingWeight: useAlt ? m.votingWeightAlt : m.votingWeight }));
     attendeeIds = new Set(snapshot.attendeeIds);
     checkedOutIds = new Set(snapshot.checkedOutIds);
+  }
+  if (opening) {
+    attendeeIds = opening.attendeeIds;
+    checkedOutIds = opening.checkedOutIds;
   }
   const voterIds = new Set(votesForTopic.map((vote) => vote.userId));
 

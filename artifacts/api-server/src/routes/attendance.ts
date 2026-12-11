@@ -13,11 +13,25 @@ import {
   getSessionWeightMap,
   applySessionWeights,
   ensureSessionWeightForUser,
+  isInSessionRoster,
+  redistributeSessionCouncilWeights,
 } from "../lib/sessionWeights";
+import { COUNCIL_GROUP } from "../lib/councilWeights";
 import { emitSessionEvent, evictUserFromSession, emitUserEvent } from "../lib/realtime";
 import { sendShared } from "../lib/shared-cache";
 
 const router: IRouter = Router();
+
+async function lockSessionForAttendance(sessionId: number, userId: number) {
+  const [member] = await db.select({ late: sql<boolean>`
+    ${usersTable.group} = ${COUNCIL_GROUP}
+    AND ${usersTable.createdAt} > (SELECT created_at FROM plenarias WHERE id = ${sessionId})
+  ` }).from(usersTable).where(eq(usersTable.id, userId));
+  const lateCouncil = member?.late === true;
+  const [session] = await db.select().from(plenariasTable)
+    .where(eq(plenariasTable.id, sessionId)).for(lateCouncil ? "update" : "share");
+  return { session, lateCouncil };
+}
 
 router.get("/sessions/:id/attendance", requireAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -28,13 +42,11 @@ router.get("/sessions/:id/attendance", requireAuth, async (req, res): Promise<vo
   }
 
   await sendShared(res, `attendance:${sessionId}`, async () => {
-    // Get all active members (non-admin). Inactive accounts are excluded from the
-    // absent list and from every weight total.
     const [rawMembers, [plenaria]] = await Promise.all([
       db
         .select()
         .from(usersTable)
-        .where(and(eq(usersTable.rol, "miembro"), eq(usersTable.active, true))),
+        .where(eq(usersTable.rol, "miembro")),
       db.select().from(plenariasTable).where(eq(plenariasTable.id, sessionId)),
     ]);
 
@@ -68,11 +80,16 @@ router.get("/sessions/:id/attendance", requireAuth, async (req, res): Promise<vo
       .where(eq(attendanceTable.sessionId, sessionId));
 
     const attendedIds = new Set(attendanceRecords.map((a) => a.userId));
+    const historical = plenaria.status === "cerrada" && (plenaria.officialStartAt !== null || attendedIds.size > 0);
 
     // Session-scoped roster: members created after this session don't show up as
     // absentees nor count toward its quorum/total weight (unless they attended).
     const allMembers = applySessionWeights(
-      scopeMembersToSession(rawMembers, plenaria?.createdAt ?? new Date(0), attendedIds),
+      scopeMembersToSession(
+        rawMembers.filter((m) => isInSessionRoster(m, weightMap, historical)),
+        plenaria.createdAt,
+        attendedIds,
+      ),
       weightMap,
     );
 
@@ -88,7 +105,8 @@ router.get("/sessions/:id/attendance", requireAuth, async (req, res): Promise<vo
     });
 
     // Active present = attended AND not checked out
-    const present = attendanceRecords.filter((a) => a.checkedOutAt === null).map(toRecord);
+    const rosterIds = new Set(allMembers.map((m) => m.id));
+    const present = attendanceRecords.filter((a) => a.checkedOutAt === null && rosterIds.has(a.userId)).map(toRecord);
     // Retired = attended AND checked out
     const checkedOut = attendanceRecords.filter((a) => a.checkedOutAt !== null).map(toRecord);
 
@@ -137,11 +155,8 @@ router.post("/sessions/:id/attendance", requireAuth, async (req, res): Promise<v
   const chosenModality = validModalities.includes(modality) ? modality : "presencial";
 
   // Verify session exists and code matches
-  const [session] = await db
-    .select()
-    .from(plenariasTable)
-    .where(eq(plenariasTable.id, sessionId))
-    .for("share");
+  const userId = req.session.userId!;
+  const { session, lateCouncil } = await lockSessionForAttendance(sessionId, userId);
 
   if (!session) {
     res.status(404).json({ error: "Sesión no encontrada" });
@@ -157,8 +172,6 @@ router.post("/sessions/:id/attendance", requireAuth, async (req, res): Promise<v
     res.status(400).json({ error: "Código de sesión incorrecto" });
     return;
   }
-
-  const userId = req.session.userId!;
 
   const result = await db.execute(sql`
     INSERT INTO attendance (session_id, user_id, modality)
@@ -188,6 +201,7 @@ router.post("/sessions/:id/attendance", requireAuth, async (req, res): Promise<v
     SELECT ${sessionId}, id, voting_weight, voting_weight_alt FROM users WHERE id = ${userId}
     ON CONFLICT (session_id, user_id) DO NOTHING
   `);
+  if (lateCouncil) await redistributeSessionCouncilWeights(sessionId);
 
   emitSessionEvent(sessionId, "attendance:changed");
   res.json({ ok: true, message: "Asistencia registrada correctamente" });
@@ -400,6 +414,11 @@ router.patch("/sessions/:id/attendance/:userId", requireAdmin, async (req, res):
   }
 
   const validModalities = ["online", "presencial"];
+  const { session, lateCouncil } = await lockSessionForAttendance(sessionId, userId);
+  if (!session) {
+    res.status(404).json({ error: "Sesión no encontrada" });
+    return;
+  }
 
   if (!present) {
     // Mark absent: remove attendance row entirely. `justified` only records the
@@ -425,6 +444,7 @@ router.patch("/sessions/:id/attendance/:userId", requireAdmin, async (req, res):
           ),
         );
     }
+    if (lateCouncil && session.status === "abierta") await redistributeSessionCouncilWeights(sessionId);
     // No longer an active attendee — stop their live updates immediately.
     await evictUserFromSession(sessionId, userId);
     emitSessionEvent(sessionId, "attendance:changed");
@@ -436,12 +456,17 @@ router.patch("/sessions/:id/attendance/:userId", requireAdmin, async (req, res):
 
   // Mark present (and clear any retire). Upsert with conflict on (session_id, user_id).
   const chosenModality = validModalities.includes(modality) ? modality : "presencial";
-  await db.execute(sql`
+  const recorded = await db.execute(sql`
     INSERT INTO attendance (session_id, user_id, modality, checked_out_at)
-    VALUES (${sessionId}, ${userId}, ${chosenModality}, NULL)
+    SELECT ${sessionId}, id, ${chosenModality}, NULL FROM users WHERE id = ${userId} AND active
     ON CONFLICT (session_id, user_id)
     DO UPDATE SET modality = ${chosenModality}, checked_out_at = NULL
+    RETURNING id
   `);
+  if (recorded.rows.length === 0) {
+    res.status(403).json({ error: "El miembro no está habilitado para marcar asistencia" });
+    return;
+  }
 
   // Present clears any prior "Inasistencia Justificada" label.
   await db
@@ -456,6 +481,7 @@ router.patch("/sessions/:id/attendance/:userId", requireAdmin, async (req, res):
   // Freeze this member's weights for the session if not snapshotted yet
   // (e.g. admin marks a late-created member present in an older session).
   await ensureSessionWeightForUser(sessionId, userId);
+  if (lateCouncil && session.status === "abierta") await redistributeSessionCouncilWeights(sessionId);
 
   emitSessionEvent(sessionId, "attendance:changed");
   // Admin just marked this member present — they were likely absent (not in the

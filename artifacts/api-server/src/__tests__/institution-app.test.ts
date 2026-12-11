@@ -35,8 +35,8 @@ describe("application institution boundary", () => {
     try {
       const agent = request.agent(app);
       await agent.post("/api/auth/login").set("Origin", "http://localhost:3000")
-        .send({ username: inactive.username, password: "ficticia-inactiva" }).expect(200);
-      await agent.get("/api/sessions").expect(403);
+        .send({ username: inactive.username, password: "ficticia-inactiva" }).expect(403);
+      await agent.get("/api/sessions").expect(401);
     } finally {
       await db.delete(usersTable).where(eq(usersTable.id, inactive.id));
     }

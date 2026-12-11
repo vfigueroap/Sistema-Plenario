@@ -16,11 +16,12 @@ import {
   withInstitutionDb,
 } from "@workspace/db";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
-import { computeTopicResult, computeCandidateResult } from "../lib/results";
+import { computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened, type AttendanceTimes } from "../lib/results";
 import { scopeMembersToSession } from "../lib/roster";
 import {
   getAllSessionWeightMaps,
   applySessionWeights,
+  isInSessionRoster,
   type SessionWeightMap,
 } from "../lib/sessionWeights";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
@@ -42,6 +43,7 @@ interface LoadedData {
   allVotes: VoteRow[];
   attendanceBySession: Map<number, Set<number>>;
   checkedOutBySession: Map<number, Set<number>>;
+  attendanceTimesBySession: Map<number, AttendanceTimes[]>;
   modalityBySession: Map<number, Map<number, "online" | "presencial">>;
   votesByTopic: Map<number, VoteRow[]>;
   candidatesByTopic: Map<number, { id: number; name: string; position: number }[]>;
@@ -178,7 +180,11 @@ async function loadHistoryData(): Promise<LoadedData> {
   const attendanceBySession = new Map<number, Set<number>>();
   const checkedOutBySession = new Map<number, Set<number>>();
   const modalityBySession = new Map<number, Map<number, "online" | "presencial">>();
+  const attendanceTimesBySession = new Map<number, AttendanceTimes[]>();
   for (const a of attendanceRows) {
+    let times = attendanceTimesBySession.get(a.sessionId);
+    if (!times) attendanceTimesBySession.set(a.sessionId, (times = []));
+    times.push({ userId: a.userId, timestamp: a.timestamp, checkedOutAt: a.checkedOutAt });
     const target = a.checkedOutAt !== null ? checkedOutBySession : attendanceBySession;
     let set = target.get(a.sessionId);
     if (!set) target.set(a.sessionId, (set = new Set<number>()));
@@ -223,6 +229,7 @@ async function loadHistoryData(): Promise<LoadedData> {
     allVotes,
     attendanceBySession,
     checkedOutBySession,
+    attendanceTimesBySession,
     modalityBySession,
     votesByTopic,
     candidatesByTopic,
@@ -243,11 +250,13 @@ function sessionRoster(data: LoadedData, s: typeof plenariasTable.$inferSelect):
   const attendeeIds = data.attendanceBySession.get(s.id) ?? new Set<number>();
   const checkedOutIds = data.checkedOutBySession.get(s.id) ?? new Set<number>();
   const participantIds = new Set([...attendeeIds, ...checkedOutIds]);
+  const weights = data.weightsBySession.get(s.id);
+  const historical = s.status === "cerrada" && (s.officialStartAt !== null || participantIds.size > 0);
   // Weights are frozen per session (snapshot at creation): overlay them so
   // later weight edits never retro-affect this session's totals/results.
   return applySessionWeights(
-    scopeMembersToSession(data.members.filter((m) => m.active), s.createdAt, participantIds),
-    data.weightsBySession.get(s.id),
+    scopeMembersToSession(data.members.filter((m) => isInSessionRoster(m, weights, historical)), s.createdAt, participantIds),
+    weights,
   );
 }
 
@@ -297,7 +306,11 @@ function buildTopicResult(
     };
   }
 
-  const r = computeTopicResult(t.status, votes, members, attendeeIds, checkedOutIds, t.weighted, t.electorateSnapshot, useAlt);
+  const opening = presenceWhenOpened(
+    data.attendanceTimesBySession.get(t.sessionId) ?? [],
+    firstVoteTime(data.votesByTopic.get(t.id) ?? []),
+  );
+  const r = computeTopicResult(t.status, votes, members, attendeeIds, checkedOutIds, t.weighted, t.electorateSnapshot, useAlt, opening);
   return {
     type: t.type,
     candidateMode: t.candidateMode,

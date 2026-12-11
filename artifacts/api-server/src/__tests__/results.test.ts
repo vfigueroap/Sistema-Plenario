@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTopicResult, computeCandidateResult } from "../lib/results";
+import { computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened } from "../lib/results";
 
 interface VoteLike {
   userId: number;
@@ -297,5 +297,57 @@ describe("candidate votes survive later retirement", () => {
     expect(result.candidates[0].weight).toBe(2);
     expect(result.eligibleCount).toBe(1);
     expect(result.votedCount).toBe(1);
+  });
+});
+
+describe("majority among those present when the votación opened", () => {
+  const t = (iso: string) => new Date(iso);
+  const attendance = [
+    { userId: 1, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: null },
+    { userId: 2, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: null },
+    { userId: 3, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: t("2026-11-09T22:30:00Z") },
+    { userId: 4, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: t("2026-11-09T21:30:00Z") },
+    { userId: 5, timestamp: t("2026-11-09T22:10:00Z"), checkedOutAt: null },
+  ];
+  const opened = t("2026-11-09T22:00:00Z");
+  const roster = [1, 2, 3, 4, 5, 6].map((id) => ({ id, votingWeight: "1" }));
+
+  it("takes the first vote as the opening and splits present, retired and later arrivals", () => {
+    expect(firstVoteTime([{ timestamp: "2026-11-09T22:05:00Z" }, { timestamp: opened }])).toEqual(opened);
+    expect(firstVoteTime([])).toBeNull();
+    const presence = presenceWhenOpened(attendance, opened)!;
+    expect([...presence.attendeeIds].sort()).toEqual([1, 2, 3]);
+    expect([...presence.checkedOutIds]).toEqual([4]);
+    expect(presenceWhenOpened(attendance, null)).toBeNull();
+  });
+
+  it("counts a non-voter who was present at opening and left afterwards, but not a later arrival", () => {
+    const votes = [{ userId: 1, option: "favor", weightAtVote: "1" }];
+    const result = computeTopicResult("cerrado", votes, roster, new Set([1, 2, 5]), new Set([3, 4]), true, null, false, presenceWhenOpened(attendance, opened));
+    expect(result.weights.sinVoto).toBe(2); // 2 stayed, 3 left after the vote opened
+    expect(result.weights.ausente).toBe(2); // 5 arrived late and 6 never came; 4 had retired before
+    expect(result.approved).toBe(false); // 1 in favor against 2 present without voting
+  });
+
+  it("approves only with more than half of those present: exactly half is rejected", () => {
+    const half = [
+      { userId: 1, option: "favor", weightAtVote: "1" },
+      { userId: 2, option: "contra", weightAtVote: "1" },
+    ];
+    const present = presenceWhenOpened(attendance.filter((row) => row.userId <= 2), opened);
+    expect(computeTopicResult("cerrado", half, roster, new Set([1, 2]), new Set(), true, null, false, present).approved).toBe(false);
+    const more = [
+      { userId: 1, option: "favor", weightAtVote: "1" },
+      { userId: 2, option: "favor", weightAtVote: "1" },
+      { userId: 3, option: "contra", weightAtVote: "1" },
+    ];
+    const three = presenceWhenOpened(attendance, opened);
+    expect(computeTopicResult("cerrado", more, roster, new Set([1, 2]), new Set(), true, null, false, three).approved).toBe(true);
+  });
+
+  it("keeps the previous attendance when the opening cannot be rebuilt", () => {
+    const votes = [{ userId: 1, option: "favor", weightAtVote: "1" }];
+    const result = computeTopicResult("cerrado", votes, roster, new Set([1, 2]), new Set(), true, null, false, null);
+    expect(result.weights.sinVoto).toBe(1);
   });
 });

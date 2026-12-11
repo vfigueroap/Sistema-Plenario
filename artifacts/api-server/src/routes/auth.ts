@@ -54,6 +54,10 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Credenciales inválidas" });
     return;
   }
+  if (!current.active) {
+    res.status(403).json({ error: "Cuenta inhabilitada" });
+    return;
+  }
   Object.assign(user, current);
 
   req.session.regenerate((regenerateErr) => {
