@@ -351,3 +351,16 @@ describe("majority among those present when the votación opened", () => {
     expect(result.weights.sinVoto).toBe(1);
   });
 });
+
+describe("share of the whole pleno", () => {
+  it("keeps retired non-voters in the pleno percentage but outside the majority base", () => {
+    const roster = [{ id: 1, votingWeight: "40" }, { id: 2, votingWeight: "10" }, { id: 3, votingWeight: "30" }, { id: 4, votingWeight: "20" }];
+    const votes = [{ userId: 1, option: "favor", weightAtVote: "40" }, { userId: 2, option: "contra", weightAtVote: "10" }];
+    const result = computeTopicResult("cerrado", votes, roster, new Set([1, 2]), new Set([4]), true);
+    expect(result.percentages.favor).toBe(40);
+    expect(result.percentages.contra).toBe(10);
+    expect(result.percentages.ausente).toBe(30);
+    expect(result.weights.favor / (result.weights.favor + result.weights.contra)).toBe(0.8);
+    expect(result.approved).toBe(true);
+  });
+});

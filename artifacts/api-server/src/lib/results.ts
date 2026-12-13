@@ -111,6 +111,7 @@ export function computeTopicResult(
   let abstención = 0;
   let sinVoto = 0;
   let ausente = 0;
+  let retirado = 0;
 
   for (const vote of votesForTopic) {
     const w = weighted ? parseFloat(vote.weightAtVote) : 1;
@@ -120,14 +121,20 @@ export function computeTopicResult(
   }
 
   for (const member of members) {
-    if (checkedOutIds.has(member.id) || voterIds.has(member.id)) continue;
+    if (voterIds.has(member.id)) continue;
     const w = weighted ? parseFloat(member.votingWeight) : 1;
+    if (checkedOutIds.has(member.id)) {
+      retirado += w;
+      continue;
+    }
     if (attendeeIds.has(member.id)) sinVoto += w;
     else ausente += w;
   }
 
   const total = favor + contra + abstención + sinVoto + ausente;
-  const pct = (w: number) => (total > 0 ? (w / total) * 100 : 0);
+  // Share of the whole pleno: retired non-voters are part of it but have no bar of their own.
+  const pleno = total + retirado;
+  const pct = (w: number) => (pleno > 0 ? (w / pleno) * 100 : 0);
 
   const weights: VoteBreakdown = { favor, contra, abstención, sinVoto, ausente, total };
   const percentages: VoteBreakdown = {

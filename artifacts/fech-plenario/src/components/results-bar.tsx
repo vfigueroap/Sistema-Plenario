@@ -70,16 +70,16 @@ export function ResultsLegend({
         {rows.map((row) => (
           <div key={row.key} className={`border-l-4 ${row.border} pl-2`}>
             <div className="font-semibold">{row.label}</div>
-            <div>{weights[row.key].toFixed(2)}% del pleno</div>
+            <div>{percentages[row.key].toFixed(2)}% del pleno</div>
             {row.key !== "ausente" && (
-              <div className="font-semibold">{ofPresent(weights[row.key]).toFixed(1)}% de los presentes</div>
+              <div className="font-semibold">{ofPresent(weights[row.key]).toFixed(2)}% de los presentes</div>
             )}
           </div>
         ))}
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Cada voto vale el porcentaje que la persona tiene en el pleno. La aprobación se decide con el
-        porcentaje de los presentes cuando se abrió la votación, y se necesita más del 50 %.
+        Primero, el porcentaje del pleno, según lo que pesa cada persona. Debajo, el porcentaje de los presentes
+        cuando se abrió la votación, sin contar a los ausentes. La aprobación usa este último y exige más del 50 %.
       </p>
     </div>
   );
