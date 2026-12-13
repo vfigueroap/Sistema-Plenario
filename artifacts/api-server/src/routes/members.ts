@@ -8,7 +8,7 @@ import { rateLimitClear } from "../lib/rate-limit";
 import { validatePassword } from "../lib/password-policy";
 import { purgeUserSessions } from "../lib/session-purge";
 import { COUNCIL_GROUP, distributeCouncilWeights } from "../lib/councilWeights";
-import { lockCouncilWeights, lockOpenSessionsForWeights, redistributeSessionCouncilWeights } from "../lib/sessionWeights";
+import { lockCouncilWeights, lockOpenSessionsForWeights, redistributeSessionCouncilWeights, syncCouncilUserWeights } from "../lib/sessionWeights";
 
 const router: IRouter = Router();
 
@@ -86,6 +86,8 @@ router.post("/members", requireAdmin, async (req, res): Promise<void> => {
   }
 
   const hashed = await bcrypt.hash(password, 10);
+  const joinsCouncil = (rol ?? "miembro") === "miembro" && typeof group === "string" && group.trim() === COUNCIL_GROUP;
+  if (joinsCouncil) await lockCouncilWeights();
 
   let created;
   try {
@@ -110,6 +112,16 @@ router.post("/members", requireAdmin, async (req, res): Promise<void> => {
       return;
     }
     throw err;
+  }
+
+  if (joinsCouncil) {
+    await syncCouncilUserWeights();
+    const [fresh] = await db.select({ weight: usersTable.votingWeight }).from(usersTable).where(eq(usersTable.id, created.id));
+    created = { ...created, votingWeight: fresh?.weight ?? created.votingWeight };
+    for (const sessionId of await lockOpenSessionsForWeights()) {
+      await redistributeSessionCouncilWeights(sessionId);
+      emitSessionEvent(sessionId, "attendance:changed");
+    }
   }
 
   res.status(201).json({
@@ -346,6 +358,9 @@ router.patch("/members/:id", requireAdmin, async (req, res): Promise<void> => {
   }
 
   if (councilChanged) {
+    await syncCouncilUserWeights();
+    const [fresh] = await db.select({ weight: usersTable.votingWeight }).from(usersTable).where(eq(usersTable.id, id));
+    if (fresh) updated = { ...updated, votingWeight: fresh.weight };
     for (const sessionId of openSessionIds) {
       if (updated.group !== COUNCIL_GROUP) {
         await db.update(sessionWeightsTable).set({ weight: updated.votingWeight })
@@ -395,7 +410,16 @@ router.delete("/members/:id", requireAdmin, async (req, res): Promise<void> => {
     return;
   }
 
+  const leavesCouncil = target.rol === "miembro" && target.group === COUNCIL_GROUP;
+  if (leavesCouncil) await lockCouncilWeights();
   await db.delete(usersTable).where(eq(usersTable.id, id));
+  if (leavesCouncil) {
+    await syncCouncilUserWeights();
+    for (const sessionId of await lockOpenSessionsForWeights()) {
+      await redistributeSessionCouncilWeights(sessionId);
+      emitSessionEvent(sessionId, "attendance:changed");
+    }
+  }
 
   // Deprovision immediately: revoke any active login sessions for this user
   // (connect-pg-simple stores them in the `session` table with the userId inside

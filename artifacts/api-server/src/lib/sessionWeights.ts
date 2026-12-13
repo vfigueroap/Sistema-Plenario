@@ -108,6 +108,24 @@ export async function redistributeSessionCouncilWeights(sessionId: number): Prom
   });
 }
 
+// Keeps users.voting_weight equal to the automatic split: 45 points shared equally
+// among the active councillors, and 0 for the inactive ones.
+export async function syncCouncilUserWeights(): Promise<void> {
+  const councillors = await db.select({ id: usersTable.id, active: usersTable.active }).from(usersTable)
+    .where(and(eq(usersTable.rol, "miembro"), eq(usersTable.group, COUNCIL_GROUP)));
+  if (councillors.length === 0) return;
+  const weights = distributeCouncilWeights(councillors);
+  const values = sql.join(
+    [...weights].map(([id, weight]) => sql`(${id}::int, ${weight}::numeric)`),
+    sql`, `,
+  );
+  await db.execute(sql`
+    UPDATE users u SET voting_weight = v.w
+    FROM (VALUES ${values}) AS v(id, w)
+    WHERE u.id = v.id AND u.voting_weight IS DISTINCT FROM v.w
+  `);
+}
+
 export async function lockCouncilWeights(): Promise<void> {
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(
     'plenario:council-weights:' || coalesce(current_setting('app.institution_id', true), ''), 0

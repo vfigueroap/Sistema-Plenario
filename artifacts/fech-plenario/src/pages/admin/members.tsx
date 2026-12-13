@@ -84,7 +84,7 @@ function AddMemberDialog() {
           group: group || null,
           faculty: faculty.trim() || null,
           campus: campus === SIN_CAMPUS_VALOR ? null : campus,
-          votingWeight: isNaN(parsedWeight) ? 0 : parsedWeight,
+          votingWeight: group === "Consejeros FECh" || isNaN(parsedWeight) ? 0 : parsedWeight,
           votingWeightAlt: isNaN(parsedAlt) ? 0 : parsedAlt,
           rol: "miembro",
         },
@@ -156,7 +156,13 @@ function AddMemberDialog() {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="nm-weight">Ponderación</Label>
-              <Input id="nm-weight" type="number" step="0.01" min="0" value={votingWeight} onChange={(e) => setVotingWeight(e.target.value)} />
+              {group === "Consejeros FECh" ? (
+                <p className="text-xs text-muted-foreground">
+                  Automática: los 45 puntos de las consejerías se reparten en partes iguales entre las activas.
+                </p>
+              ) : (
+                <Input id="nm-weight" type="number" step="0.01" min="0" value={votingWeight} onChange={(e) => setVotingWeight(e.target.value)} />
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="nm-weight-alt">Ponderación alt.</Label>
@@ -791,7 +797,11 @@ export default function AdminMembers() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {member.rol === "admin" ? "-" : (
+                      {member.rol === "admin" ? "-" : member.group === "Consejeros FECh" ? (
+                        <span className="tabular-nums" title="Automática: 45 puntos repartidos en partes iguales entre las consejerías activas">
+                          {member.votingWeight.toFixed(4)}
+                        </span>
+                      ) : (
                         <EditableWeight memberId={member.id} initialWeight={member.votingWeight} field="votingWeight" />
                       )}
                     </TableCell>
