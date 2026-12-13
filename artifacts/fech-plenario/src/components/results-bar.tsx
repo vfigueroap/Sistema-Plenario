@@ -46,6 +46,45 @@ export function CandidateResultsBar({ candidates }: { candidates: Candidate[] })
   );
 }
 
+export function ResultsLegend({
+  weights,
+  percentages,
+  size = "xs",
+}: {
+  weights: Breakdown;
+  percentages: Breakdown;
+  size?: "xs" | "sm";
+}) {
+  const present = weights.favor + weights.contra + weights.abstención + weights.sinVoto;
+  const ofPresent = (value: number) => (present > 0 ? (value / present) * 100 : 0);
+  const rows = [
+    { key: "favor", label: "Favor", border: "border-lime-500" },
+    { key: "contra", label: "Contra", border: "border-red-600" },
+    { key: "abstención", label: "Abst.", border: "border-yellow-500" },
+    { key: "sinVoto", label: "Sin Voto", border: "border-gray-400" },
+    { key: "ausente", label: "Ausente", border: "border-gray-200" },
+  ] as const;
+  return (
+    <div className="space-y-2">
+      <div className={`grid grid-cols-2 md:grid-cols-5 gap-2 ${size === "sm" ? "text-sm" : "text-xs"}`}>
+        {rows.map((row) => (
+          <div key={row.key} className={`border-l-4 ${row.border} pl-2`}>
+            <div className="font-semibold">{row.label}</div>
+            <div>{weights[row.key].toFixed(2)}% del pleno</div>
+            {row.key !== "ausente" && (
+              <div className="font-semibold">{ofPresent(weights[row.key]).toFixed(1)}% de los presentes</div>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        Cada voto vale el porcentaje que la persona tiene en el pleno. La aprobación se decide con el
+        porcentaje de los presentes cuando se abrió la votación, y se necesita más del 50 %.
+      </p>
+    </div>
+  );
+}
+
 export function ResultsBar({
   percentages,
   weights,
@@ -63,28 +102,7 @@ export function ResultsBar({
         <div style={{ width: `${percentages.sinVoto}%` }} className="bg-gray-400" />
         <div style={{ width: `${percentages.ausente}%` }} className="bg-gray-200" />
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
-        <div className="border-l-4 border-lime-500 pl-2">
-          <div className="font-semibold">Favor</div>
-          <div>{weights.favor.toFixed(2)} ({percentages.favor.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-red-600 pl-2">
-          <div className="font-semibold">Contra</div>
-          <div>{weights.contra.toFixed(2)} ({percentages.contra.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-yellow-500 pl-2">
-          <div className="font-semibold">Abst.</div>
-          <div>{weights.abstención.toFixed(2)} ({percentages.abstención.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-gray-400 pl-2">
-          <div className="font-semibold">Sin Voto</div>
-          <div>{weights.sinVoto.toFixed(2)} ({percentages.sinVoto.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-gray-200 pl-2">
-          <div className="font-semibold">Ausente</div>
-          <div>{weights.ausente.toFixed(2)} ({percentages.ausente.toFixed(1)}%)</div>
-        </div>
-      </div>
+      <ResultsLegend weights={weights} percentages={percentages} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { ResultsLegend } from "@/components/results-bar";
 import { liveQueryInterval } from "@/lib/realtime";
 import { useGetTopicResults, getGetTopicResultsQueryKey } from "@workspace/api-client-react";
 import { Spinner } from "@/components/ui/spinner";
@@ -84,28 +85,7 @@ export function TopicResultsView({ topicId }: { topicId: number }) {
         <div style={{ width: `${percentages.ausente}%` }} className="bg-gray-200 transition-all duration-500" />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
-        <div className="border-l-4 border-lime-500 pl-2">
-          <div className="font-semibold">Favor</div>
-          <div>{weights.favor.toFixed(2)} ({percentages.favor.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-red-600 pl-2">
-          <div className="font-semibold">Contra</div>
-          <div>{weights.contra.toFixed(2)} ({percentages.contra.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-yellow-500 pl-2">
-          <div className="font-semibold">Abst.</div>
-          <div>{weights.abstención.toFixed(2)} ({percentages.abstención.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-gray-400 pl-2">
-          <div className="font-semibold">Sin Voto</div>
-          <div>{weights.sinVoto.toFixed(2)} ({percentages.sinVoto.toFixed(1)}%)</div>
-        </div>
-        <div className="border-l-4 border-gray-200 pl-2">
-          <div className="font-semibold">Ausente</div>
-          <div>{weights.ausente.toFixed(2)} ({percentages.ausente.toFixed(1)}%)</div>
-        </div>
-      </div>
+      <ResultsLegend weights={weights} percentages={percentages} size="sm" />
     </div>
   );
 }

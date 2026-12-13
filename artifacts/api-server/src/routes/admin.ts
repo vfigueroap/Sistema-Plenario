@@ -17,6 +17,11 @@ import { computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhen
 import { scopeMembersToSession } from "../lib/roster";
 import { getSessionWeightMap, applySessionWeights } from "../lib/sessionWeights";
 
+function presentPercent(value: number, w: { favor: number; contra: number; abstención: number; sinVoto: number }) {
+  const present = w.favor + w.contra + w.abstención + w.sinVoto;
+  return present > 0 ? ((value / present) * 100).toFixed(2) : "0.00";
+}
+
 const router: IRouter = Router();
 
 router.post("/admin/clear-all", requireAdmin, async (req, res): Promise<void> => {
@@ -184,7 +189,7 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
     attendanceRows.filter((a) => a.checkedOutAt !== null).map((a) => a.userId),
   );
 
-  const headers = ["Tema", "Favor (peso)", "Contra (peso)", "Abstención (peso)", "Sin Voto (peso)", "Ausente (peso)", "Total (peso)", "% Favor", "% Contra", "Resultado"];
+  const headers = ["Tema", "Favor (peso)", "Contra (peso)", "Abstención (peso)", "Sin Voto (peso)", "Ausente (peso)", "Total (peso)", "% Favor (total)", "% Contra (total)", "Resultado", "% Favor (presentes)", "% Contra (presentes)"];
   const rows: string[][] = [];
 
   for (const topic of topics) {
@@ -224,6 +229,8 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
           c.percentage.toFixed(2) + "%",
           "",
           topic.status === "cerrado" ? "CERRADO" : "EN CURSO",
+          "",
+          "",
         ]);
       }
       rows.push([
@@ -237,6 +244,8 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
         "",
         "",
         topic.status === "cerrado" ? "CERRADO" : "EN CURSO",
+        "",
+        "",
       ]);
       continue;
     }
@@ -277,6 +286,8 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
       percentages.favor.toFixed(2) + "%",
       percentages.contra.toFixed(2) + "%",
       topic.status === "cerrado" ? resultado : "EN CURSO",
+      presentPercent(weights.favor, weights) + "%",
+      presentPercent(weights.contra, weights) + "%",
     ]);
   }
 
