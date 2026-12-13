@@ -989,6 +989,8 @@ function GraficoVotos({ percentages, weights }: { percentages: Desglose; weights
   const r = 40;
   const c = 2 * Math.PI * r;
   let acumulado = 0;
+  const presentes = weights.favor + weights.contra + weights["abstención"] + weights.sinVoto;
+  const deLosPresentes = (valor: number) => (presentes > 0 ? (valor / presentes) * 100 : 0);
   const resumen = SEGMENTOS_VOTO.map((x) => `${x.label} ${percentages[x.k].toFixed(1)}%`).join(", ");
   return (
     <div className="flex flex-wrap items-center gap-5">
@@ -1011,12 +1013,19 @@ function GraficoVotos({ percentages, weights }: { percentages: Desglose; weights
               <span className="inline-block h-2.5 w-2.5" style={{ backgroundColor: x.color }} />
               {x.label}
             </span>
-            <span className="tabular-nums text-muted-foreground">
-              {weights[x.k].toFixed(2)} · <b className="text-foreground">{percentages[x.k].toFixed(1)}%</b>
+            <span className="text-right tabular-nums text-muted-foreground">
+              <b className="text-foreground">{percentages[x.k].toFixed(2)}%</b> del pleno
+              {x.k !== "ausente" && (
+                <> · <b className="text-foreground">{deLosPresentes(weights[x.k]).toFixed(2)}%</b> de los presentes</>
+              )}
             </span>
           </li>
         ))}
       </ul>
+      <p className="basis-full text-[11px] text-muted-foreground">
+        Porcentaje del pleno, según lo que pesa cada persona, y porcentaje de los presentes al abrir la votación,
+        sin contar a los ausentes. La aprobación usa el de los presentes y exige más del 50 %.
+      </p>
     </div>
   );
 }
