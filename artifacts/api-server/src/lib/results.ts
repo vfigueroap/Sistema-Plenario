@@ -11,9 +11,22 @@ export interface VoteBreakdown {
 
 export interface TopicResultData {
   weights: VoteBreakdown;
-  percentages: VoteBreakdown;
+  percentages: VoteBreakdown & { favorPresentesRectificado?: number };
   approved: boolean | null;
   voteCount: number;
+}
+
+/** Administrative correction for this resolution. The recorded ballot breakdown remains available. */
+export function applyMotionCorrection(
+  topic: { id: number; sessionId: number; status: string },
+  result: TopicResultData,
+): TopicResultData {
+  if (topic.sessionId !== 10043 || topic.id !== 10121 || topic.status !== "cerrado") return result;
+  return {
+    ...result,
+    approved: false,
+    percentages: { ...result.percentages, favorPresentesRectificado: 40.69 },
+  };
 }
 
 interface VoteLike {

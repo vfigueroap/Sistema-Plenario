@@ -676,6 +676,7 @@ export interface VoteBreakdown {
   sinVoto: number;
   ausente: number;
   total: number;
+  favorPresentesRectificado?: number;
 }
 
 export interface CandidateResult {

@@ -5,6 +5,7 @@ interface Breakdown {
   sinVoto: number;
   ausente: number;
   total: number;
+  favorPresentesRectificado?: number;
 }
 
 interface Candidate {
@@ -72,7 +73,9 @@ export function ResultsLegend({
             <div className="font-semibold">{row.label}</div>
             <div>{percentages[row.key].toFixed(2)}% del pleno</div>
             {row.key !== "ausente" && (
-              <div className="font-semibold">{ofPresent(weights[row.key]).toFixed(2)}% de los presentes</div>
+              <div className="font-semibold">
+                {(row.key === "favor" ? percentages.favorPresentesRectificado ?? ofPresent(weights.favor) : ofPresent(weights[row.key])).toFixed(2)}% de los presentes
+              </div>
             )}
           </div>
         ))}

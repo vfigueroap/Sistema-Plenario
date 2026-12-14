@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened } from "../lib/results";
+import { applyMotionCorrection, computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened } from "../lib/results";
 
 interface VoteLike {
   userId: number;
@@ -20,6 +20,21 @@ const members: MemberLike[] = [
 ];
 
 describe("computeTopicResult", () => {
+  it("rectifies only the closed document-submission motion without changing the underlying tally", () => {
+    const result = computeTopicResult(
+      "cerrado", [{ userId: 1, option: "favor", weightAtVote: "5" }], members, new Set([1, 2]),
+    );
+    const topic = { id: 10121, sessionId: 10043, status: "cerrado" };
+    expect(result.approved).toBe(true);
+    expect(applyMotionCorrection(topic, result)).toEqual({
+      ...result, approved: false,
+      percentages: { ...result.percentages, favorPresentesRectificado: 40.69 },
+    });
+    expect(applyMotionCorrection({ ...topic, id: 10120 }, result)).toBe(result);
+    expect(applyMotionCorrection({ ...topic, sessionId: 10042 }, result)).toBe(result);
+    expect(applyMotionCorrection({ ...topic, status: "abierto" }, result)).toBe(result);
+  });
+
   it("tallies favor/contra/abstención by frozen weight_at_vote", () => {
     const votes: VoteLike[] = [
       { userId: 1, option: "favor", weightAtVote: "2" },

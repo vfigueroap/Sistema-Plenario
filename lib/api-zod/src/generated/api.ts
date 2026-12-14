@@ -639,7 +639,8 @@ export const GetPublicHistoryResponseItem = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "percentages": zod.object({
   "favor": zod.number(),
@@ -647,7 +648,8 @@ export const GetPublicHistoryResponseItem = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "candidates": zod.array(zod.object({
   "candidateId": zod.number(),
@@ -1017,7 +1019,8 @@ export const GetTopicResultsResponse = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "percentages": zod.object({
   "favor": zod.number(),
@@ -1025,7 +1028,8 @@ export const GetTopicResultsResponse = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "candidates": zod.array(zod.object({
   "candidateId": zod.number(),
@@ -1154,7 +1158,8 @@ export const GetMyHistoryResponseItem = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "percentages": zod.object({
   "favor": zod.number(),
@@ -1162,7 +1167,8 @@ export const GetMyHistoryResponseItem = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "candidates": zod.array(zod.object({
   "candidateId": zod.number(),
@@ -1254,7 +1260,8 @@ export const GetSessionsHistoryResponseItem = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "percentages": zod.object({
   "favor": zod.number(),
@@ -1262,7 +1269,8 @@ export const GetSessionsHistoryResponseItem = zod.object({
   "abstención": zod.number(),
   "sinVoto": zod.number(),
   "ausente": zod.number(),
-  "total": zod.number()
+  "total": zod.number(),
+  "favorPresentesRectificado": zod.number().optional()
 }).optional(),
   "candidates": zod.array(zod.object({
   "candidateId": zod.number(),

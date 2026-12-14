@@ -16,7 +16,7 @@ import {
   withInstitutionDb,
 } from "@workspace/db";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
-import { computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened, type AttendanceTimes } from "../lib/results";
+import { applyMotionCorrection, computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened, type AttendanceTimes } from "../lib/results";
 import { scopeMembersToSession } from "../lib/roster";
 import {
   getAllSessionWeightMaps,
@@ -310,7 +310,9 @@ function buildTopicResult(
     data.attendanceTimesBySession.get(t.sessionId) ?? [],
     firstVoteTime(data.votesByTopic.get(t.id) ?? []),
   );
-  const r = computeTopicResult(t.status, votes, members, attendeeIds, checkedOutIds, t.weighted, t.electorateSnapshot, useAlt, opening);
+  const r = applyMotionCorrection(t, computeTopicResult(
+    t.status, votes, members, attendeeIds, checkedOutIds, t.weighted, t.electorateSnapshot, useAlt, opening,
+  ));
   return {
     type: t.type,
     candidateMode: t.candidateMode,

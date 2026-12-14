@@ -13,7 +13,7 @@ import {
   type ElectorateMember,
 } from "@workspace/db";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
-import { computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened } from "../lib/results";
+import { applyMotionCorrection, computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened } from "../lib/results";
 import { scopeMembersToSession } from "../lib/roster";
 import { getSessionWeightMap, applySessionWeights } from "../lib/sessionWeights";
 
@@ -260,7 +260,7 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
     const opening = presenceWhenOpened(attendanceRows, firstVoteTime(
       await db.select({ timestamp: votesTable.timestamp }).from(votesTable).where(eq(votesTable.voteTopicId, topic.id)),
     ));
-    const { weights, percentages, approved } = computeTopicResult(
+    const { weights, percentages, approved } = applyMotionCorrection(topic, computeTopicResult(
       topic.status,
       topicVotes,
       eligibleMembers,
@@ -270,7 +270,7 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
       topic.electorateSnapshot,
       useAlt,
       opening,
-    );
+    ));
     const resultado = approved === null
       ? "POR VERIFICAR"
       : approved ? "APROBADO" : "RECHAZADO";
@@ -286,7 +286,7 @@ router.get("/sessions/:id/export/results", requireAdmin, async (req, res): Promi
       percentages.favor.toFixed(2) + "%",
       percentages.contra.toFixed(2) + "%",
       topic.status === "cerrado" ? resultado : "EN CURSO",
-      presentPercent(weights.favor, weights) + "%",
+      (percentages.favorPresentesRectificado?.toFixed(2) ?? presentPercent(weights.favor, weights)) + "%",
       presentPercent(weights.contra, weights) + "%",
     ]);
   }

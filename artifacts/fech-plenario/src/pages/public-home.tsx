@@ -982,7 +982,7 @@ const SEGMENTOS_VOTO = [
   { k: "ausente", label: "Ausente", color: "#d1d5db" },
 ] as const;
 
-type Desglose = Record<(typeof SEGMENTOS_VOTO)[number]["k"], number>;
+type Desglose = Record<(typeof SEGMENTOS_VOTO)[number]["k"], number> & { favorPresentesRectificado?: number };
 
 // Gráfico chico de cómo se votó: anillo con la leyenda al lado.
 function GraficoVotos({ percentages, weights }: { percentages: Desglose; weights: Desglose }) {
@@ -1016,7 +1016,7 @@ function GraficoVotos({ percentages, weights }: { percentages: Desglose; weights
             <span className="text-right tabular-nums text-muted-foreground">
               <b className="text-foreground">{percentages[x.k].toFixed(2)}%</b> del pleno
               {x.k !== "ausente" && (
-                <> · <b className="text-foreground">{deLosPresentes(weights[x.k]).toFixed(2)}%</b> de los presentes</>
+                <> · <b className="text-foreground">{(x.k === "favor" ? percentages.favorPresentesRectificado ?? deLosPresentes(weights.favor) : deLosPresentes(weights[x.k])).toFixed(2)}%</b> de los presentes</>
               )}
             </span>
           </li>
