@@ -4,7 +4,7 @@ import {
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
 } from "@workspace/api-zod";
-import { MAX_PDF_BYTES, ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
+import { MAX_PDF_BYTES, MAX_PROXY_BYTES, ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -38,7 +38,9 @@ router.post("/storage/uploads/request-url", requireAdmin, async (req: Request, r
       res.status(413).json({ error: "El PDF supera el máximo de 20 MB" });
       return;
     }
-    const { uploadURL, objectPath } = objectStorageService.createUploadTarget();
+    const { uploadURL, objectPath } = size > MAX_PROXY_BYTES
+      ? await objectStorageService.createSignedUploadTarget()
+      : objectStorageService.createUploadTarget();
 
     res.json(
       RequestUploadUrlResponse.parse({
