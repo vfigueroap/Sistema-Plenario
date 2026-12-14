@@ -55,7 +55,6 @@ function parseVotingShape(body: Record<string, unknown>) {
   let candidateMode: "single" | "multiple" | null = null;
   let candidates: string[] = [];
   let votesPerVoter = 1;
-  const weighted = body.weighted === undefined ? true : Boolean(body.weighted);
 
   if (type === "candidato") {
     // Default is single (pick one candidate); multiple (cumulative) is opt-in.
@@ -82,6 +81,11 @@ function parseVotingShape(body: Record<string, unknown>) {
         ),
       ]
     : [];
+
+  // Full-Pleno motions use the statutory weighting (arts. 20(c) and 25).
+  const weighted = (type === "mocion" && estamentos.length === 0)
+    || body.weighted === undefined
+    || Boolean(body.weighted);
 
   // Which weight column tallies this votación. Only meaningful when weighted AND
   // estamento-restricted; force "normal" otherwise so unrestricted votes can't
@@ -261,6 +265,10 @@ router.patch("/topics/:topicId", requireAdmin, async (req, res): Promise<void> =
     let estamentosChanged = false;
     const ests = shape?.estamentos ?? (body.estamentos !== undefined
       ? parseVotingShape({ ...body, type: "mocion" }).estamentos : null);
+    if (!shape && current.type === "mocion" && ests?.length === 0) {
+      updates.weighted = true;
+      updates.weightSource = "normal";
+    }
     if (shape) {
       const candidates = await tx.select().from(topicCandidatesTable)
         .where(eq(topicCandidatesTable.voteTopicId, topicId))
@@ -272,9 +280,8 @@ router.patch("/topics/:topicId", requireAdmin, async (req, res): Promise<void> =
         .where(eq(topicEstamentosTable.voteTopicId, topicId));
       estamentosChanged = JSON.stringify(existing.map((e) => e.estamentoName).sort()) !== JSON.stringify([...ests].sort());
     }
-    const rulesChanged = shape !== null &&
-      (["type", "candidateMode", "weighted", "weightSource", "votesPerVoter"] as const)
-        .some((key) => shape[key] !== current[key]);
+    const rulesChanged = (["type", "candidateMode", "weighted", "weightSource", "votesPerVoter"] as const)
+      .some((key) => Object.hasOwn(updates, key) && updates[key] !== current[key]);
     if (rulesChanged || candidatesChanged || estamentosChanged) {
       const ballots = await tx.select({ id: voteBallotsTable.id }).from(voteBallotsTable)
         .where(eq(voteBallotsTable.voteTopicId, topicId)).limit(1);

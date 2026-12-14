@@ -2189,8 +2189,6 @@ components:
           type: number
         total:
           type: number
-        favorPresentesRectificado:
-          type: number
 
     CandidateResult:
       type: object

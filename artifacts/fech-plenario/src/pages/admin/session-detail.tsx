@@ -771,7 +771,7 @@ export default function AdminSessionDetail() {
                       agendaPointId: newTopicPointId ? Number(newTopicPointId) : null,
                       type: newTopicType,
                       candidateMode: isCandidato ? (isMulti ? "multiple" : "single") : null,
-                      weighted: newTopicWeighted,
+                      weighted: newTopicWeighted || (!isCandidato && newTopicEstamentos.length === 0),
                       weightSource: newTopicWeighted && newTopicEstamentos.length > 0 ? newTopicWeightSource : "normal",
                       votesPerVoter,
                       candidates: isCandidato ? candidates : [],
@@ -832,11 +832,14 @@ export default function AdminSessionDetail() {
                     </div>
                     <div className="space-y-1">
                       <Label>Ponderación</Label>
-                      <Select value={newTopicWeighted ? "weighted" : "flat"} onValueChange={(v) => setNewTopicWeighted(v === "weighted")}>
+                      <Select
+                        value={newTopicWeighted || (newTopicType === "mocion" && newTopicEstamentos.length === 0) ? "weighted" : "flat"}
+                        onValueChange={(v) => setNewTopicWeighted(v === "weighted")}
+                      >
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="weighted">Ponderada (peso por miembre)</SelectItem>
-                          <SelectItem value="flat">Simple (1 voto = 1)</SelectItem>
+                          <SelectItem value="flat" disabled={newTopicType === "mocion" && newTopicEstamentos.length === 0}>Simple (1 voto = 1)</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

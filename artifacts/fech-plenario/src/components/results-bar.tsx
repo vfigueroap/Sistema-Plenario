@@ -5,7 +5,6 @@ interface Breakdown {
   sinVoto: number;
   ausente: number;
   total: number;
-  favorPresentesRectificado?: number;
 }
 
 interface Candidate {
@@ -48,16 +47,12 @@ export function CandidateResultsBar({ candidates }: { candidates: Candidate[] })
 }
 
 export function ResultsLegend({
-  weights,
   percentages,
   size = "xs",
 }: {
-  weights: Breakdown;
   percentages: Breakdown;
   size?: "xs" | "sm";
 }) {
-  const present = weights.favor + weights.contra + weights.abstención + weights.sinVoto;
-  const ofPresent = (value: number) => (present > 0 ? (value / present) * 100 : 0);
   const rows = [
     { key: "favor", label: "Favor", border: "border-lime-500" },
     { key: "contra", label: "Contra", border: "border-red-600" },
@@ -71,18 +66,12 @@ export function ResultsLegend({
         {rows.map((row) => (
           <div key={row.key} className={`border-l-4 ${row.border} pl-2`}>
             <div className="font-semibold">{row.label}</div>
-            <div>{percentages[row.key].toFixed(2)}% del pleno</div>
-            {row.key !== "ausente" && (
-              <div className="font-semibold">
-                {(row.key === "favor" ? percentages.favorPresentesRectificado ?? ofPresent(weights.favor) : ofPresent(weights[row.key])).toFixed(2)}% de los presentes
-              </div>
-            )}
+            <div>{percentages[row.key].toFixed(2)}% del total</div>
           </div>
         ))}
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Primero, el porcentaje del pleno, según lo que pesa cada persona. Debajo, el porcentaje de los presentes
-        cuando se abrió la votación, sin contar a los ausentes. La aprobación usa este último y exige más del 50 %.
+        La mayoría absoluta exige superar el 50% del total habilitado para votar.
       </p>
     </div>
   );
@@ -90,12 +79,10 @@ export function ResultsLegend({
 
 export function ResultsBar({
   percentages,
-  weights,
 }: {
   percentages?: Breakdown;
-  weights?: Breakdown;
 }) {
-  if (!percentages || !weights) return null;
+  if (!percentages) return null;
   return (
     <div className="space-y-3">
       <div className="flex h-5 w-full rounded-full overflow-hidden bg-gray-100">
@@ -105,7 +92,7 @@ export function ResultsBar({
         <div style={{ width: `${percentages.sinVoto}%` }} className="bg-gray-400" />
         <div style={{ width: `${percentages.ausente}%` }} className="bg-gray-200" />
       </div>
-      <ResultsLegend weights={weights} percentages={percentages} />
+      <ResultsLegend percentages={percentages} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMotionCorrection, computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened } from "../lib/results";
+import { computeTopicResult, computeCandidateResult } from "../lib/results";
 
 interface VoteLike {
   userId: number;
@@ -20,19 +20,13 @@ const members: MemberLike[] = [
 ];
 
 describe("computeTopicResult", () => {
-  it("rectifies only the closed document-submission motion without changing the underlying tally", () => {
+  it("rejects 40.69% of the pleno even if everyone who voted was in favor", () => {
+    const electorate = [{ id: 1, votingWeight: "40.69" }, { id: 2, votingWeight: "59.31" }];
     const result = computeTopicResult(
-      "cerrado", [{ userId: 1, option: "favor", weightAtVote: "5" }], members, new Set([1, 2]),
+      "cerrado", [{ userId: 1, option: "favor", weightAtVote: "40.69" }], electorate, new Set([1]),
     );
-    const topic = { id: 10121, sessionId: 10043, status: "cerrado" };
-    expect(result.approved).toBe(true);
-    expect(applyMotionCorrection(topic, result)).toEqual({
-      ...result, approved: false,
-      percentages: { ...result.percentages, favorPresentesRectificado: 40.69 },
-    });
-    expect(applyMotionCorrection({ ...topic, id: 10120 }, result)).toBe(result);
-    expect(applyMotionCorrection({ ...topic, sessionId: 10042 }, result)).toBe(result);
-    expect(applyMotionCorrection({ ...topic, status: "abierto" }, result)).toBe(result);
+    expect(result.percentages.favor).toBe(40.69);
+    expect(result.approved).toBe(false);
   });
 
   it("tallies favor/contra/abstención by frozen weight_at_vote", () => {
@@ -126,7 +120,7 @@ describe("computeTopicResult", () => {
     expect(result.weights.ausente).toBe(1);
   });
 
-  it("counts attendees rather than their weights in an unweighted motion", () => {
+  it("counts each eligible member equally in an unweighted motion", () => {
     const votes = [{ userId: 1, option: "favor", weightAtVote: "70" }];
     const result = computeTopicResult("cerrado", votes, members, new Set([1, 2]), new Set(), false);
     expect(result.approved).toBe(false);
@@ -247,21 +241,22 @@ describe("computeTopicResult", () => {
     expect(after.approved).toBe(true);
   });
 
-  it("excludes a retired non-voter from later voting opportunities", () => {
+  it("keeps a retired non-voter in the full eligible weight", () => {
     const result = computeTopicResult("abierto", [], members.slice(0, 2), new Set([1]), new Set([2]));
-    expect(result.weights.total).toBe(2);
-    expect(result.weights.sinVoto).toBe(2);
+    expect(result.weights.total).toBe(5);
+    expect(result.weights.sinVoto).toBe(5);
   });
 
   it.each([
-    { title: "exactly half with an abstention", favor: "0.3", other: ["0.1", "0.2"], attendance: [1, 2, 3], approved: false },
-    { title: "less than half with a non-voter", favor: "4", other: ["3", "3"], attendance: [1, 2, 3, 4], approved: false },
-    { title: "over half with an absent non-voter", favor: "4", other: ["3", "3"], attendance: [1, 2], approved: true },
-    { title: "ballots still count without attendance rows", favor: "4", other: ["3", "3"], attendance: [], approved: true },
-  ])("applies the majority to recorded votes and present non-voters: $title", ({ favor, other, attendance, approved }) => {
+    { title: "exactly half at the database precision", favor: "0.3000", other: ["0.1000", "0.2000", "0"], attendance: [1, 2, 3], approved: false },
+    { title: "over half by one unit", favor: "0.3001", other: ["0.1000", "0.2000", "0"], attendance: [1, 2, 3], approved: true },
+    { title: "less than half with a non-voter", favor: "4", other: ["3", "3", "3"], attendance: [1, 2, 3, 4], approved: false },
+    { title: "same result when the non-voters are absent", favor: "4", other: ["3", "3", "3"], attendance: [1, 2], approved: false },
+    { title: "ballots still count without attendance rows", favor: "10", other: ["3", "3", "3"], attendance: [], approved: true },
+  ])("applies the majority to the full recorded electorate: $title", ({ favor, other, attendance, approved }) => {
     const electorate = {
       capturedAt: "2026-12-10T21:00:00Z",
-      members: [favor, ...other, "3"].map((weight, index) => ({
+      members: [favor, ...other].map((weight, index) => ({
         id: index + 1, displayName: "", username: "", group: null, faculty: null,
         votingWeight: weight, votingWeightAlt: weight,
       })),
@@ -291,7 +286,7 @@ describe("computeTopicResult", () => {
       ],
     };
     const result = computeTopicResult("cerrado", [], [], new Set(), new Set(), true, electorate);
-    expect(result.approved).toBe(true);
+    expect(result.approved).toBe(false);
     expect(result.weights.favor).toBe(5);
   });
 });
@@ -315,67 +310,17 @@ describe("candidate votes survive later retirement", () => {
   });
 });
 
-describe("majority among those present when the votación opened", () => {
-  const t = (iso: string) => new Date(iso);
-  const attendance = [
-    { userId: 1, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: null },
-    { userId: 2, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: null },
-    { userId: 3, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: t("2026-11-09T22:30:00Z") },
-    { userId: 4, timestamp: t("2026-11-09T21:00:00Z"), checkedOutAt: t("2026-11-09T21:30:00Z") },
-    { userId: 5, timestamp: t("2026-11-09T22:10:00Z"), checkedOutAt: null },
-  ];
-  const opened = t("2026-11-09T22:00:00Z");
-  const roster = [1, 2, 3, 4, 5, 6].map((id) => ({ id, votingWeight: "1" }));
-
-  it("takes the first vote as the opening and splits present, retired and later arrivals", () => {
-    expect(firstVoteTime([{ timestamp: "2026-11-09T22:05:00Z" }, { timestamp: opened }])).toEqual(opened);
-    expect(firstVoteTime([])).toBeNull();
-    const presence = presenceWhenOpened(attendance, opened)!;
-    expect([...presence.attendeeIds].sort()).toEqual([1, 2, 3]);
-    expect([...presence.checkedOutIds]).toEqual([4]);
-    expect(presenceWhenOpened(attendance, null)).toBeNull();
-  });
-
-  it("counts a non-voter who was present at opening and left afterwards, but not a later arrival", () => {
-    const votes = [{ userId: 1, option: "favor", weightAtVote: "1" }];
-    const result = computeTopicResult("cerrado", votes, roster, new Set([1, 2, 5]), new Set([3, 4]), true, null, false, presenceWhenOpened(attendance, opened));
-    expect(result.weights.sinVoto).toBe(2); // 2 stayed, 3 left after the vote opened
-    expect(result.weights.ausente).toBe(2); // 5 arrived late and 6 never came; 4 had retired before
-    expect(result.approved).toBe(false); // 1 in favor against 2 present without voting
-  });
-
-  it("approves only with more than half of those present: exactly half is rejected", () => {
-    const half = [
-      { userId: 1, option: "favor", weightAtVote: "1" },
-      { userId: 2, option: "contra", weightAtVote: "1" },
-    ];
-    const present = presenceWhenOpened(attendance.filter((row) => row.userId <= 2), opened);
-    expect(computeTopicResult("cerrado", half, roster, new Set([1, 2]), new Set(), true, null, false, present).approved).toBe(false);
-    const more = [
-      { userId: 1, option: "favor", weightAtVote: "1" },
-      { userId: 2, option: "favor", weightAtVote: "1" },
-      { userId: 3, option: "contra", weightAtVote: "1" },
-    ];
-    const three = presenceWhenOpened(attendance, opened);
-    expect(computeTopicResult("cerrado", more, roster, new Set([1, 2]), new Set(), true, null, false, three).approved).toBe(true);
-  });
-
-  it("keeps the previous attendance when the opening cannot be rebuilt", () => {
-    const votes = [{ userId: 1, option: "favor", weightAtVote: "1" }];
-    const result = computeTopicResult("cerrado", votes, roster, new Set([1, 2]), new Set(), true, null, false, null);
-    expect(result.weights.sinVoto).toBe(1);
-  });
-});
-
 describe("share of the whole pleno", () => {
-  it("keeps retired non-voters in the pleno percentage but outside the majority base", () => {
+  it("includes absent and retired non-voters in the majority base", () => {
     const roster = [{ id: 1, votingWeight: "40" }, { id: 2, votingWeight: "10" }, { id: 3, votingWeight: "30" }, { id: 4, votingWeight: "20" }];
     const votes = [{ userId: 1, option: "favor", weightAtVote: "40" }, { userId: 2, option: "contra", weightAtVote: "10" }];
     const result = computeTopicResult("cerrado", votes, roster, new Set([1, 2]), new Set([4]), true);
     expect(result.percentages.favor).toBe(40);
     expect(result.percentages.contra).toBe(10);
     expect(result.percentages.ausente).toBe(30);
+    expect(result.percentages.sinVoto).toBe(20);
+    expect(result.weights.total).toBe(100);
     expect(result.weights.favor / (result.weights.favor + result.weights.contra)).toBe(0.8);
-    expect(result.approved).toBe(true);
+    expect(result.approved).toBe(false);
   });
 });

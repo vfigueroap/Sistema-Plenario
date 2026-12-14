@@ -72,8 +72,7 @@ export function TopicResultsView({ topicId }: { topicId: number }) {
   }
 
   const percentages = results.percentages;
-  const weights = results.weights;
-  if (!percentages || !weights) return null;
+  if (!percentages) return null;
 
   return (
     <div className="space-y-4 mt-4">
@@ -85,7 +84,7 @@ export function TopicResultsView({ topicId }: { topicId: number }) {
         <div style={{ width: `${percentages.ausente}%` }} className="bg-gray-200 transition-all duration-500" />
       </div>
 
-      <ResultsLegend weights={weights} percentages={percentages} size="sm" />
+      <ResultsLegend percentages={percentages} size="sm" />
     </div>
   );
 }

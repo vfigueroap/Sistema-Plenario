@@ -11,22 +11,9 @@ export interface VoteBreakdown {
 
 export interface TopicResultData {
   weights: VoteBreakdown;
-  percentages: VoteBreakdown & { favorPresentesRectificado?: number };
+  percentages: VoteBreakdown;
   approved: boolean | null;
   voteCount: number;
-}
-
-/** Administrative correction for this resolution. The recorded ballot breakdown remains available. */
-export function applyMotionCorrection(
-  topic: { id: number; sessionId: number; status: string },
-  result: TopicResultData,
-): TopicResultData {
-  if (topic.sessionId !== 10043 || topic.id !== 10121 || topic.status !== "cerrado") return result;
-  return {
-    ...result,
-    approved: false,
-    percentages: { ...result.percentages, favorPresentesRectificado: 40.69 },
-  };
 }
 
 interface VoteLike {
@@ -40,50 +27,6 @@ interface MemberLike {
   votingWeight: string;
 }
 
-export interface AttendanceTimes {
-  userId: number;
-  timestamp: Date | string;
-  checkedOutAt: Date | string | null;
-}
-
-export interface OpeningPresence {
-  attendeeIds: Set<number>;
-  checkedOutIds: Set<number>;
-}
-
-const asTime = (value: Date | string) => new Date(value).getTime();
-
-/** Moment the first vote was cast, which is when the votación was already open. */
-export function firstVoteTime(votes: { timestamp?: Date | string | null }[]): Date | null {
-  let first: number | null = null;
-  for (const vote of votes) {
-    if (!vote.timestamp) continue;
-    const time = asTime(vote.timestamp);
-    if (Number.isFinite(time) && (first === null || time < first)) first = time;
-  }
-  return first === null ? null : new Date(first);
-}
-
-/**
- * Who was in the room when the votación opened, rebuilt from the attendance
- * rows (arrival and retirement times). Anyone who arrived later is absent for
- * that motion, and anyone who had already retired is left out of it.
- * Returns null when nothing can be reconstructed, so callers keep their
- * existing attendance.
- */
-export function presenceWhenOpened(rows: AttendanceTimes[], openedAt: Date | null): OpeningPresence | null {
-  if (!openedAt) return null;
-  const at = openedAt.getTime();
-  const attendeeIds = new Set<number>();
-  const checkedOutIds = new Set<number>();
-  for (const row of rows) {
-    if (asTime(row.timestamp) > at) continue;
-    if (row.checkedOutAt !== null && asTime(row.checkedOutAt) <= at) checkedOutIds.add(row.userId);
-    else attendeeIds.add(row.userId);
-  }
-  return attendeeIds.size === 0 ? null : { attendeeIds, checkedOutIds };
-}
-
 /**
  * Compute a motion's weighted results from pre-fetched data.
  * Vote weights use the frozen weight_at_vote; non-voters use current weight.
@@ -92,9 +35,8 @@ export function presenceWhenOpened(rows: AttendanceTimes[], openedAt: Date | nul
  *
  * Only members passed in `members` count toward sinVoto/ausente — callers must pass
  * the eligible-estamento subset so restricted votations use the right denominator.
- * Retirement excludes non-voters from later opportunities, never recorded votes.
- * Approval uses the recorded votes and eligible attendees who did not vote.
- * When `opening` is given, "attendee" means present when the votación opened.
+ * Article 20(c): a motion must receive more than half the full eligible weight.
+ * Attendance only classifies non-voters for the breakdown.
  */
 export function computeTopicResult(
   topicStatus: string,
@@ -105,17 +47,12 @@ export function computeTopicResult(
   weighted = true,
   snapshot?: ElectorateSnapshot | null,
   useAlt = false,
-  opening?: OpeningPresence | null,
 ): TopicResultData {
   if (snapshot) {
     votesForTopic = snapshot.votes;
     members = snapshot.members.map((m) => ({ ...m, votingWeight: useAlt ? m.votingWeightAlt : m.votingWeight }));
     attendeeIds = new Set(snapshot.attendeeIds);
     checkedOutIds = new Set(snapshot.checkedOutIds);
-  }
-  if (opening) {
-    attendeeIds = opening.attendeeIds;
-    checkedOutIds = opening.checkedOutIds;
   }
   const voterIds = new Set(votesForTopic.map((vote) => vote.userId));
 
@@ -124,7 +61,6 @@ export function computeTopicResult(
   let abstención = 0;
   let sinVoto = 0;
   let ausente = 0;
-  let retirado = 0;
 
   for (const vote of votesForTopic) {
     const w = weighted ? parseFloat(vote.weightAtVote) : 1;
@@ -136,18 +72,12 @@ export function computeTopicResult(
   for (const member of members) {
     if (voterIds.has(member.id)) continue;
     const w = weighted ? parseFloat(member.votingWeight) : 1;
-    if (checkedOutIds.has(member.id)) {
-      retirado += w;
-      continue;
-    }
-    if (attendeeIds.has(member.id)) sinVoto += w;
+    if (attendeeIds.has(member.id) || checkedOutIds.has(member.id)) sinVoto += w;
     else ausente += w;
   }
 
   const total = favor + contra + abstención + sinVoto + ausente;
-  // Share of the whole pleno: retired non-voters are part of it but have no bar of their own.
-  const pleno = total + retirado;
-  const pct = (w: number) => (pleno > 0 ? (w / pleno) * 100 : 0);
+  const pct = (w: number) => (total > 0 ? (w / total) * 100 : 0);
 
   const weights: VoteBreakdown = { favor, contra, abstención, sinVoto, ausente, total };
   const percentages: VoteBreakdown = {
@@ -161,10 +91,9 @@ export function computeTopicResult(
 
   // Scale the four-decimal weights before comparing so an exact 50% stays a tie.
   const favorUnits = Math.round(favor * 10_000);
-  const otherPresentUnits = [contra, abstención, sinVoto]
-    .reduce((sum, weight) => sum + Math.round(weight * 10_000), 0);
+  const totalUnits = Math.round(total * 10_000);
   const hasResult = topicStatus === "cerrado" && (snapshot != null || votesForTopic.length > 0);
-  const approved = hasResult ? favorUnits > otherPresentUnits : null;
+  const approved = hasResult ? favorUnits * 2 > totalUnits : null;
 
   return { weights, percentages, approved, voteCount: votesForTopic.length };
 }

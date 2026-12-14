@@ -178,7 +178,7 @@ function HistoricoTab() {
                     {t.type === "candidato" ? (
                       <CandidateResultsBar candidates={t.candidates ?? []} />
                     ) : (
-                      <ResultsBar percentages={t.percentages} weights={t.weights} />
+                      <ResultsBar percentages={t.percentages} />
                     )}
                   </Card>
                 ))

@@ -745,7 +745,7 @@ function PublicTopicCard({ topic: t }: { topic: AdminHistoryTopic }) {
       )}
       {t.type === "candidato"
         ? <CandidateResultsBar candidates={t.candidates ?? []} />
-        : <ResultsBar percentages={t.percentages} weights={t.weights} />}
+        : <ResultsBar percentages={t.percentages} />}
       {(t.ballots?.length ?? 0) > 0 && (
         <details className="mt-3">
           <summary className="inline-flex cursor-pointer select-none items-center gap-1.5 border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
@@ -982,15 +982,13 @@ const SEGMENTOS_VOTO = [
   { k: "ausente", label: "Ausente", color: "#d1d5db" },
 ] as const;
 
-type Desglose = Record<(typeof SEGMENTOS_VOTO)[number]["k"], number> & { favorPresentesRectificado?: number };
+type Desglose = Record<(typeof SEGMENTOS_VOTO)[number]["k"], number>;
 
 // Gráfico chico de cómo se votó: anillo con la leyenda al lado.
-function GraficoVotos({ percentages, weights }: { percentages: Desglose; weights: Desglose }) {
+function GraficoVotos({ percentages }: { percentages: Desglose }) {
   const r = 40;
   const c = 2 * Math.PI * r;
   let acumulado = 0;
-  const presentes = weights.favor + weights.contra + weights["abstención"] + weights.sinVoto;
-  const deLosPresentes = (valor: number) => (presentes > 0 ? (valor / presentes) * 100 : 0);
   const resumen = SEGMENTOS_VOTO.map((x) => `${x.label} ${percentages[x.k].toFixed(1)}%`).join(", ");
   return (
     <div className="flex flex-wrap items-center gap-5">
@@ -1014,17 +1012,13 @@ function GraficoVotos({ percentages, weights }: { percentages: Desglose; weights
               {x.label}
             </span>
             <span className="text-right tabular-nums text-muted-foreground">
-              <b className="text-foreground">{percentages[x.k].toFixed(2)}%</b> del pleno
-              {x.k !== "ausente" && (
-                <> · <b className="text-foreground">{(x.k === "favor" ? percentages.favorPresentesRectificado ?? deLosPresentes(weights.favor) : deLosPresentes(weights[x.k])).toFixed(2)}%</b> de los presentes</>
-              )}
+              <b className="text-foreground">{percentages[x.k].toFixed(2)}%</b> del total
             </span>
           </li>
         ))}
       </ul>
       <p className="basis-full text-[11px] text-muted-foreground">
-        Porcentaje del pleno, según lo que pesa cada persona, y porcentaje de los presentes al abrir la votación,
-        sin contar a los ausentes. La aprobación usa el de los presentes y exige más del 50 %.
+        La mayoría absoluta exige superar el 50% del total habilitado para votar.
       </p>
     </div>
   );
@@ -1075,8 +1069,8 @@ function MocionFila({ topic: t, pleno, fecha }: { topic: AdminHistoryTopic; plen
             <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-teal-800">Cómo se votó</div>
             {t.type === "candidato"
               ? <CandidateResultsBar candidates={t.candidates ?? []} />
-              : t.percentages && t.weights
-                ? <GraficoVotos percentages={t.percentages as unknown as Desglose} weights={t.weights as unknown as Desglose} />
+              : t.percentages
+                ? <GraficoVotos percentages={t.percentages} />
                 : <p className="text-sm text-muted-foreground">Esta votación no tiene resultados registrados.</p>}
           </div>
           <p className="text-[11px] text-muted-foreground">{t.voteCount} votos emitidos.</p>

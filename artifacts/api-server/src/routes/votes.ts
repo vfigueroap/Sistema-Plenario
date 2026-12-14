@@ -13,7 +13,7 @@ import {
   withInstitutionDb,
 } from "@workspace/db";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
-import { applyMotionCorrection, computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened } from "../lib/results";
+import { computeTopicResult, computeCandidateResult } from "../lib/results";
 import { scopeMembersToSession } from "../lib/roster";
 import {
   getSessionWeightMap,
@@ -298,8 +298,7 @@ router.get("/topics/:topicId/results", requireAuth, async (req, res): Promise<vo
     return;
   }
 
-  const opening = presenceWhenOpened(attendanceRows, firstVoteTime(liveVotes));
-  const { weights, percentages, approved, voteCount } = applyMotionCorrection(topic, computeTopicResult(
+  const { weights, percentages, approved, voteCount } = computeTopicResult(
     topic.status,
     allVotes,
     eligibleMembers,
@@ -308,8 +307,7 @@ router.get("/topics/:topicId/results", requireAuth, async (req, res): Promise<vo
     topic.weighted,
     topic.electorateSnapshot,
     useAlt,
-    opening,
-  ));
+  );
 
   const myVote = allVotes.find((v) => v.userId === userId);
 

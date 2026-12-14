@@ -16,7 +16,7 @@ import {
   withInstitutionDb,
 } from "@workspace/db";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
-import { applyMotionCorrection, computeTopicResult, computeCandidateResult, firstVoteTime, presenceWhenOpened, type AttendanceTimes } from "../lib/results";
+import { computeTopicResult, computeCandidateResult } from "../lib/results";
 import { scopeMembersToSession } from "../lib/roster";
 import {
   getAllSessionWeightMaps,
@@ -43,7 +43,6 @@ interface LoadedData {
   allVotes: VoteRow[];
   attendanceBySession: Map<number, Set<number>>;
   checkedOutBySession: Map<number, Set<number>>;
-  attendanceTimesBySession: Map<number, AttendanceTimes[]>;
   modalityBySession: Map<number, Map<number, "online" | "presencial">>;
   votesByTopic: Map<number, VoteRow[]>;
   candidatesByTopic: Map<number, { id: number; name: string; position: number }[]>;
@@ -180,11 +179,7 @@ async function loadHistoryData(): Promise<LoadedData> {
   const attendanceBySession = new Map<number, Set<number>>();
   const checkedOutBySession = new Map<number, Set<number>>();
   const modalityBySession = new Map<number, Map<number, "online" | "presencial">>();
-  const attendanceTimesBySession = new Map<number, AttendanceTimes[]>();
   for (const a of attendanceRows) {
-    let times = attendanceTimesBySession.get(a.sessionId);
-    if (!times) attendanceTimesBySession.set(a.sessionId, (times = []));
-    times.push({ userId: a.userId, timestamp: a.timestamp, checkedOutAt: a.checkedOutAt });
     const target = a.checkedOutAt !== null ? checkedOutBySession : attendanceBySession;
     let set = target.get(a.sessionId);
     if (!set) target.set(a.sessionId, (set = new Set<number>()));
@@ -229,7 +224,6 @@ async function loadHistoryData(): Promise<LoadedData> {
     allVotes,
     attendanceBySession,
     checkedOutBySession,
-    attendanceTimesBySession,
     modalityBySession,
     votesByTopic,
     candidatesByTopic,
@@ -306,13 +300,9 @@ function buildTopicResult(
     };
   }
 
-  const opening = presenceWhenOpened(
-    data.attendanceTimesBySession.get(t.sessionId) ?? [],
-    firstVoteTime(data.votesByTopic.get(t.id) ?? []),
+  const r = computeTopicResult(
+    t.status, votes, members, attendeeIds, checkedOutIds, t.weighted, t.electorateSnapshot, useAlt,
   );
-  const r = applyMotionCorrection(t, computeTopicResult(
-    t.status, votes, members, attendeeIds, checkedOutIds, t.weighted, t.electorateSnapshot, useAlt, opening,
-  ));
   return {
     type: t.type,
     candidateMode: t.candidateMode,
