@@ -12,10 +12,9 @@ import { AppLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, CheckCircle2, Clock, Send, AlertTriangle, FileText, MapPin, Wifi } from "lucide-react";
+import { CheckCircle2, Clock, Send, AlertTriangle, FileText, MapPin, Wifi } from "lucide-react";
 
 const MOTIVOS = [
   "Motivos académicos (evaluación o clase)",
@@ -24,11 +23,6 @@ const MOTIVOS = [
   "Problema de conectividad o transporte",
   "Otro motivo",
 ];
-
-const ETIQUETA: Record<string, { label: string; clase: string }> = {
-  citacion: { label: "CITACIÓN", clase: "bg-violet-700" },
-  informativo: { label: "INFORMATIVO", clase: "bg-gray-500" },
-};
 
 type Respuesta = "presencial" | "online" | "justificada";
 
@@ -42,9 +36,9 @@ function detalleError(err: unknown): string {
 }
 
 function fecha(v: string | null | undefined) {
-  if (!v) return "—";
+  if (!v) return "Fecha sin registrar";
   const d = new Date(v);
-  return isNaN(d.getTime()) ? "—" : d.toLocaleString("es-CL", {
+  return isNaN(d.getTime()) ? "Fecha sin registrar" : d.toLocaleString("es-CL", {
     day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
   });
 }
@@ -72,10 +66,10 @@ function Responder({ mensaje }: { mensaje: InboxMessage }) {
           queryClient.invalidateQueries({ queryKey: getListMyMessagesQueryKey() });
           toast({
             title: reply === "justificada"
-              ? "Justificación enviada — queda pendiente de revisión"
+              ? "Justificación enviada. Queda pendiente de revisión."
               : reply === "presencial"
                 ? "Confirmaste asistencia presencial"
-                : "Confirmaste asistencia online",
+                : "Confirmaste asistencia en línea",
           });
           setAbierto(false);
           setDetalle("");
@@ -93,46 +87,34 @@ function Responder({ mensaje }: { mensaje: InboxMessage }) {
   if (mensaje.reply) {
     const justifico = mensaje.reply === "justificada";
     const presencial = mensaje.reply === "presencial";
-    const borde = justifico ? "border-l-orange-500 bg-orange-50/50"
-      : presencial ? "border-l-lime-600 bg-lime-50/50" : "border-l-blue-600 bg-blue-50/50";
     return (
-      <div className={`border border-l-[3px] p-3.5 ${borde}`}>
+      <div className="border-t border-border py-3">
         <div className="flex items-start gap-2.5">
-          {justifico ? <FileText className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />
-            : presencial ? <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-lime-700" />
-            : <Wifi className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />}
+          {justifico ? <FileText className="mt-0.5 h-4 w-4 shrink-0" />
+            : presencial ? <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+            : <Wifi className="mt-0.5 h-4 w-4 shrink-0" />}
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold">
               {justifico ? "Justificaste tu inasistencia"
                 : presencial ? "Confirmaste asistencia presencial"
-                : "Confirmaste asistencia online"}
+                : "Confirmaste asistencia en línea"}
             </div>
             {mensaje.replyReason && (
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{mensaje.replyReason}</p>
+              <p className="mt-1 break-words text-sm leading-relaxed text-muted-foreground">{mensaje.replyReason}</p>
             )}
             {justifico && (
               <div className="mt-2">
-                {mensaje.review === "aceptada" ? (
-                  <span className="inline-block bg-lime-700 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white">
-                    ACEPTADA POR LA MESA
-                  </span>
-                ) : mensaje.review === "rechazada" ? (
-                  <span className="inline-block bg-red-700 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white">
-                    RECHAZADA
-                  </span>
-                ) : (
-                  <span className="inline-block border border-orange-400 px-2 py-0.5 text-[10px] font-bold tracking-wider text-orange-800">
-                    PENDIENTE DE REVISIÓN
-                  </span>
-                )}
-                <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                <p className="text-xs font-semibold">
+                  {mensaje.review === "aceptada" ? "Aceptada por la Mesa" : mensaje.review === "rechazada" ? "Rechazada" : "Pendiente de revisión"}
+                </p>
+                <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
                   Aceptada o no, sigues contando como ausente para el quórum. Lo que cambia es
                   cómo aparece en el acta.
                 </p>
               </div>
             )}
             {!vencido && (
-              <button className="mt-2 text-xs font-semibold text-blue-700 underline"
+              <button type="button" className="mt-2 min-h-11 cursor-pointer text-xs font-semibold text-primary underline"
                 onClick={() => setAbierto(true)}>
                 Cambiar mi respuesta
               </button>
@@ -142,13 +124,13 @@ function Responder({ mensaje }: { mensaje: InboxMessage }) {
         {abierto && (
           <div className="mt-3 border-t pt-3">
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" className="rounded-none bg-lime-700 hover:bg-lime-800"
+              <Button size="sm" variant="outline"
                 disabled={responder.isPending} onClick={() => enviar("presencial")}>
                 <MapPin className="mr-1.5 h-3.5 w-3.5" /> Presencial
               </Button>
-              <Button size="sm" className="rounded-none bg-blue-700 hover:bg-blue-800"
+              <Button size="sm" variant="outline"
                 disabled={responder.isPending} onClick={() => enviar("online")}>
-                <Wifi className="mr-1.5 h-3.5 w-3.5" /> Online
+                <Wifi className="mr-1.5 h-3.5 w-3.5" /> En línea
               </Button>
               <Button size="sm" variant="outline" className="rounded-none"
                 onClick={() => setAbierto(false)}>Cancelar</Button>
@@ -161,7 +143,7 @@ function Responder({ mensaje }: { mensaje: InboxMessage }) {
 
   if (vencido) {
     return (
-      <div className="flex items-start gap-2.5 border border-l-[3px] border-l-gray-400 bg-gray-50 p-3.5">
+      <div className="flex items-start gap-3 border-t border-border py-3">
         <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
         <div className="text-sm">
           <b>Plazo vencido</b>
@@ -174,27 +156,27 @@ function Responder({ mensaje }: { mensaje: InboxMessage }) {
   }
 
   return (
-    <div className="border border-dashed border-gray-400 p-4">
+    <div className="border-t border-border py-3">
       <div className="text-sm font-bold">¿Asistirás a este pleno?</div>
       <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
         Tu respuesta le permite a la Mesa estimar el quórum. No reemplaza el registro de
         asistencia del día de la sesión.
       </p>
       {mensaje.replyDeadline && (
-        <p className="mt-2 inline-block border border-blue-300 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800">
+        <p className="mt-3 text-xs font-semibold">
           Plazo para responder: {fecha(mensaje.replyDeadline)}
         </p>
       )}
 
       {!abierto ? (
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <Button className="rounded-none bg-lime-700 hover:bg-lime-800"
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="outline"
             disabled={responder.isPending} onClick={() => enviar("presencial")}>
-            <MapPin className="mr-2 h-4 w-4" /> Asistiré presencial
+            <MapPin className="h-4 w-4" /> Asistiré presencialmente
           </Button>
-          <Button className="rounded-none bg-blue-700 hover:bg-blue-800"
+          <Button variant="outline"
             disabled={responder.isPending} onClick={() => enviar("online")}>
-            <Wifi className="mr-2 h-4 w-4" /> Asistiré online
+            <Wifi className="h-4 w-4" /> Asistiré en línea
           </Button>
           <Button variant="outline" className="rounded-none" onClick={() => setAbierto(true)}>
             <FileText className="mr-2 h-4 w-4" /> No podré asistir
@@ -203,22 +185,22 @@ function Responder({ mensaje }: { mensaje: InboxMessage }) {
       ) : (
         <div className="mt-3 space-y-3">
           <div className="space-y-1.5">
-            <Label>Motivo</Label>
+            <Label htmlFor={"reason-" + mensaje.id}>Motivo</Label>
             <Select value={motivo} onValueChange={setMotivo}>
-              <SelectTrigger className="rounded-none"><SelectValue /></SelectTrigger>
+              <SelectTrigger id={"reason-" + mensaje.id} className="max-w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {MOTIVOS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="det">Detalle para la Mesa Directiva</Label>
-            <Textarea id="det" className="min-h-24 rounded-none" value={detalle}
+            <Label htmlFor={"reason-detail-" + mensaje.id}>Detalle para la Mesa Directiva</Label>
+            <Textarea id={"reason-detail-" + mensaje.id} className="min-h-24" value={detalle}
               onChange={(e) => setDetalle(e.target.value)}
               placeholder="Explica brevemente tu situación." />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button className="rounded-none bg-orange-700 hover:bg-orange-800"
+            <Button
               disabled={responder.isPending || !detalle.trim()}
               onClick={() => enviar("justificada")}>
               <Send className="mr-2 h-4 w-4" /> Enviar justificación
@@ -234,10 +216,17 @@ function Responder({ mensaje }: { mensaje: InboxMessage }) {
 }
 
 export default function MemberMessages() {
-  const { data: mensajes, isLoading } = useListMyMessages({
+  const { data: mensajes, isLoading, isError, refetch } = useListMyMessages({
     query: { refetchInterval: liveQueryInterval, queryKey: getListMyMessagesQueryKey() },
   });
   const marcarLeido = useMarkMessageRead();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const markRead = (id: number) => marcarLeido.mutate({ id }, {
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: getListMyMessagesQueryKey() }),
+    onError: () => toast({ title: "No se pudo marcar el mensaje como leído", variant: "destructive" }),
+  });
 
   const sinLeer = (mensajes ?? []).filter((m) => !m.readAt).length;
   const porResponder = (mensajes ?? []).filter(
@@ -247,21 +236,14 @@ export default function MemberMessages() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-4xl space-y-5">
-        <div className="border-b-2 border-gray-800 pb-4">
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <Mail className="h-6 w-6" /> Mensajería Plenaria
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Citaciones y avisos de la Mesa Directiva.
-          </p>
-        </div>
+      <div className="mx-auto max-w-4xl space-y-8">
+        <h1 className="border-b-2 border-foreground pb-3 text-3xl font-bold">Mensajería plenaria</h1>
 
         {porResponder > 0 && (
-          <div className="flex items-start gap-2.5 border border-l-4 border-l-orange-500 bg-orange-50/60 p-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />
+          <div className="flex items-start gap-3 border-b border-border pb-3">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="text-sm">
-              <b className="text-orange-900">
+              <b>
                 Tienes {porResponder} citación{porResponder !== 1 ? "es" : ""} sin responder
               </b>
               <p className="text-xs text-muted-foreground">
@@ -272,41 +254,50 @@ export default function MemberMessages() {
         )}
 
         {isLoading ? (
-          <div className="flex justify-center py-12"><Spinner /></div>
+          <p role="status">Cargando mensajes…</p>
+        ) : isError && !mensajes ? (
+          <div role="alert" className="space-y-3">
+            <p>No se pudieron cargar tus mensajes.</p>
+            <Button variant="outline" onClick={() => void refetch()}>Reintentar</Button>
+          </div>
         ) : (mensajes ?? []).length === 0 ? (
-          <div className="border border-dashed border-gray-400 p-12 text-center">
-            <Mail className="mx-auto mb-3 h-8 w-8 text-muted-foreground opacity-40" />
+          <div>
             <p className="font-semibold">No tienes mensajes</p>
+            <p className="mt-1 text-sm text-muted-foreground">Aquí aparecerán los avisos y citaciones de la Mesa Directiva.</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-border border-y border-border">
             {(mensajes ?? []).map((m) => {
-              const tipo = ETIQUETA[m.kind] ?? ETIQUETA.informativo;
               return (
-                <article key={m.id}
-                  className={`border bg-white ${m.readAt ? "border-gray-300" : "border-l-4 border-l-blue-700 border-gray-300"}`}
-                  onMouseEnter={() => { if (!m.readAt) marcarLeido.mutate({ id: m.id }); }}>
-                  <header className="border-b border-gray-200 px-4 py-3">
+                <article key={m.id} className="space-y-3 py-3"
+                  onMouseEnter={() => { if (!m.readAt && !marcarLeido.isPending) markRead(m.id); }}>
+                  <header>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`px-2 py-0.5 text-[10px] font-bold tracking-wider text-white ${tipo.clase}`}>
-                        {tipo.label}
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        {m.kind === "citacion" ? "Citación" : "Informativo"}
                       </span>
                       {!m.readAt && (
-                        <span className="bg-blue-700 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white">
-                          NUEVO
+                        <span className="text-xs font-semibold">
+                          Sin leer
                         </span>
                       )}
-                      <h2 className="text-base font-bold">{m.subject}</h2>
+                      <h2 className="break-words text-xl font-bold">{m.subject}</h2>
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>{fecha(m.createdAt)}</span>
                       {m.sessionTitle
-                        ? <span className="font-semibold text-violet-700">{m.sessionTitle}</span>
+                        ? <span className="font-semibold">{m.sessionTitle}</span>
                         : <span>Extra-pleno</span>}
                     </div>
                   </header>
-                  <div className="space-y-4 p-4">
-                    <p className="whitespace-pre-line text-sm leading-relaxed">{m.body}</p>
+                  <div className="space-y-3">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{m.body}</p>
+                    {!m.readAt && (
+                      <Button variant="outline" size="sm" disabled={marcarLeido.isPending}
+                        onClick={() => markRead(m.id)}>
+                        Marcar como leído
+                      </Button>
+                    )}
                     {m.kind === "citacion" && <Responder mensaje={m} />}
                   </div>
                 </article>

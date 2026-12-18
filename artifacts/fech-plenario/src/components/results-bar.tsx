@@ -15,127 +15,67 @@ interface Candidate {
   percentage: number;
 }
 
-const CANDIDATE_COLORS = [
-  "bg-lime-500",
-  "bg-sky-500",
-  "bg-violet-500",
-  "bg-amber-500",
-  "bg-rose-500",
-  "bg-teal-500",
-  "bg-indigo-500",
-  "bg-orange-500",
-];
+const OPTIONS = [
+  { key: "favor", label: "A favor", fill: "bg-favor" },
+  { key: "contra", label: "En contra", fill: "bg-contra" },
+  { key: "abstención", label: "Abstención", fill: "bg-abstencion" },
+  { key: "sinVoto", label: "Sin voto", fill: "bg-foreground/50" },
+  { key: "ausente", label: "Ausente", fill: "bg-border" },
+] as const;
 
 export function CandidateResultsBar({ candidates }: { candidates: Candidate[] }) {
+  if (!candidates.length) return <p className="text-sm text-muted-foreground">No hay candidaturas registradas.</p>;
   const sorted = [...candidates].sort((a, b) => b.weight - a.weight);
-  if (sorted.length === 0) return <div className="text-xs text-muted-foreground">Sin candidates.</div>;
   return (
-    <div className="space-y-2">
-      {sorted.map((c, i) => (
-        <div key={c.candidateId}>
-          <div className="flex justify-between text-xs mb-1">
-            <span className="font-medium">{c.name}</span>
-            <span className="text-muted-foreground">{c.weight.toFixed(2)} · {c.count} ({c.percentage.toFixed(1)}%)</span>
+    <ul className="divide-y divide-border">
+      {sorted.map((candidate) => (
+        <li key={candidate.candidateId} className="space-y-2 py-3">
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
+            <span className="break-words font-medium">{candidate.name}</span>
+            <span className="tabular-nums text-muted-foreground">
+              {candidate.weight.toFixed(2)} de ponderación · {candidate.count} votos ({candidate.percentage.toFixed(1)}%)
+            </span>
           </div>
-          <div className="h-3 w-full rounded-full bg-gray-100 overflow-hidden">
-            <div style={{ width: `${c.percentage}%` }} className={`h-full ${CANDIDATE_COLORS[i % CANDIDATE_COLORS.length]}`} />
+          <div aria-hidden className="h-2 overflow-hidden bg-muted">
+            <div style={{ width: candidate.percentage + "%" }} className="h-full bg-foreground" />
           </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-export function ResultsLegend({
-  percentages,
-  size = "xs",
-}: {
-  percentages: Breakdown;
-  size?: "xs" | "sm";
-}) {
-  const rows = [
-    { key: "favor", label: "Favor", border: "border-lime-500" },
-    { key: "contra", label: "Contra", border: "border-red-600" },
-    { key: "abstención", label: "Abst.", border: "border-yellow-500" },
-    { key: "sinVoto", label: "Sin Voto", border: "border-gray-400" },
-    { key: "ausente", label: "Ausente", border: "border-gray-200" },
-  ] as const;
-  return (
-    <div className="space-y-2">
-      <div className={`grid grid-cols-2 md:grid-cols-5 gap-2 ${size === "sm" ? "text-sm" : "text-xs"}`}>
-        {rows.map((row) => (
-          <div key={row.key} className={`border-l-4 ${row.border} pl-2`}>
-            <div className="font-semibold">{row.label}</div>
-            <div>{percentages[row.key].toFixed(2)}% del total</div>
-          </div>
-        ))}
-      </div>
-      <p className="text-[11px] text-muted-foreground">
-        La mayoría absoluta exige superar el 50% del total habilitado para votar.
-      </p>
-    </div>
-  );
-}
-
-export function ResultsBar({
-  percentages,
-}: {
-  percentages?: Breakdown;
-}) {
-  if (!percentages) return null;
+export function ResultsLegend({ percentages, size = "xs" }: { percentages: Breakdown; size?: "xs" | "sm" }) {
   return (
     <div className="space-y-3">
-      <div className="flex h-5 w-full rounded-full overflow-hidden bg-gray-100">
-        <div style={{ width: `${percentages.favor}%` }} className="bg-lime-500" />
-        <div style={{ width: `${percentages.contra}%` }} className="bg-red-600" />
-        <div style={{ width: `${percentages.abstención}%` }} className="bg-yellow-500" />
-        <div style={{ width: `${percentages.sinVoto}%` }} className="bg-gray-400" />
-        <div style={{ width: `${percentages.ausente}%` }} className="bg-gray-200" />
+      <dl className={"grid grid-cols-2 gap-3 border-y border-border py-3 sm:grid-cols-5 " + (size === "sm" ? "text-sm" : "text-xs")}>
+        {OPTIONS.map(({ key, label, fill }) => (
+          <div key={key}>
+            <dt className="flex items-center gap-2 font-semibold"><span aria-hidden className={"size-2 shrink-0 " + fill} />{label}</dt>
+            <dd className="tabular-nums">{percentages[key].toFixed(2)}% del total</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-muted-foreground">La mayoría absoluta exige superar el 50% del total habilitado para votar.</p>
+    </div>
+  );
+}
+
+export function ResultsBar({ percentages }: { percentages?: Breakdown }) {
+  if (!percentages) return <p className="text-sm text-muted-foreground">Esta votación no tiene resultados registrados.</p>;
+  return (
+    <div className="space-y-3">
+      <div aria-hidden className="flex h-4 w-full overflow-hidden bg-muted">
+        {OPTIONS.map(({ key, fill }) => (
+          <div key={key} style={{ width: percentages[key] + "%" }} className={fill} />
+        ))}
       </div>
       <ResultsLegend percentages={percentages} />
     </div>
   );
 }
 
-export function MyVoteBadge({
-  myVote,
-  attended,
-}: {
-  myVote: string | null;
-  attended: boolean;
-}) {
-  if (myVote) {
-    const isStandard = myVote === "favor" || myVote === "contra" || myVote === "abstención";
-    if (isStandard) {
-      const cls =
-        myVote === "favor"
-          ? "bg-lime-50 text-lime-700 border-lime-200"
-          : myVote === "contra"
-            ? "bg-red-50 text-red-700 border-red-200"
-            : "bg-yellow-50 text-yellow-700 border-yellow-200";
-      return (
-        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}>
-          {myVote.toUpperCase()}
-        </span>
-      );
-    }
-    // Candidato vote summary (e.g. "Ana ×2, Beto ×1"): render as-is, no uppercase.
-    return (
-      <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/5 px-2 py-0.5 text-xs font-medium text-primary">
-        {myVote}
-      </span>
-    );
-  }
-  if (attended) {
-    return (
-      <span className="inline-flex items-center rounded-full border border-gray-300 bg-gray-50 px-2 py-0.5 text-xs font-medium text-gray-600">
-        NO VOTÓ
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">
-      AUSENTE
-    </span>
-  );
+export function MyVoteBadge({ myVote, attended }: { myVote: string | null; attended: boolean }) {
+  const label = OPTIONS.find(({ key }) => key === myVote)?.label ?? (myVote || (attended ? "No votó" : "Ausente"));
+  return <span className="inline-block max-w-full break-words border border-border px-2 py-1 text-xs font-medium">{label}</span>;
 }

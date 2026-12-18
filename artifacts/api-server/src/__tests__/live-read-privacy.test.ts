@@ -64,4 +64,24 @@ describe("datos personales sobre lecturas compartidas", () => {
     expect(row(member, users[0].id).weight).toBe(1);
     expect(row(member, users[1].id).weight).toBe(2);
   });
+
+  it("entrega el código de asistencia solo a administración, también con la caché caliente", async () => {
+    const codes = async (agent: (typeof agents)[number]) => {
+      const list = await agent.get("/api/sessions").expect(200);
+      const detail = await agent.get(`/api/sessions/${sessionId}`).expect(200);
+      return [list.body.find((s: { id: number }) => s.id === sessionId).sessionCode, detail.body.sessionCode];
+    };
+    const admin = await codes(agents[2]);
+    expect(admin[0]).toBeTruthy();
+    expect(admin[1]).toBe(admin[0]);
+    expect(await codes(agents[0])).toEqual([undefined, undefined]);
+    expect(await codes(agents[2])).toEqual(admin);
+  });
+
+  it("rechaza enlaces de sesión que no sean http o https", async () => {
+    const patch = (meetingLink: string) => agents[2].patch(`/api/sessions/${sessionId}`).set("Origin", "http://localhost:3000").send({ meetingLink });
+    await patch("javascript:alert(1)").expect(400);
+    await patch("https://").expect(400);
+    await patch("https://example.com/sala").expect(200);
+  });
 });

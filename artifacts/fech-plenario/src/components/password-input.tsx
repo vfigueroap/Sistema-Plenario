@@ -18,14 +18,14 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
     };
     return (
       <div className="relative w-full">
-        <Input ref={ref} type={shown ? "text" : "password"} className={cn("pr-10", className)} {...props} />
+        <Input ref={ref} type={shown ? "text" : "password"} className={cn("pr-12", className)} {...props} />
         <button
           type="button"
           onClick={toggle}
           aria-label={shown ? "Ocultar contraseña" : "Mostrar contraseña"}
           aria-pressed={shown}
           title={shown ? "Ocultar contraseña" : "Mostrar contraseña"}
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
         >
           {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>

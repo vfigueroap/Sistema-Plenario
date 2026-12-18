@@ -120,7 +120,7 @@ export interface Session {
   /** @nullable */
   scheduledAt?: string | null;
   status: SessionStatus;
-  sessionCode: string;
+  sessionCode?: string;
   /** @nullable */
   meetingLink?: string | null;
   /** @nullable */
@@ -151,7 +151,7 @@ export interface SessionDetail {
   /** @nullable */
   scheduledAt?: string | null;
   status: string;
-  sessionCode: string;
+  sessionCode?: string;
   /** @nullable */
   meetingLink?: string | null;
   /** @nullable */

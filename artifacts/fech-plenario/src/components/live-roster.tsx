@@ -1,7 +1,7 @@
 import type { AttendanceRecord } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
-import { groupStyle, canonicalGroup } from "@/lib/groups";
-import { Wifi, MapPin, LogOut } from "lucide-react";
+import { ESTAMENTOS, estamentoOf } from "@/lib/groups";
+import { ShapeMark } from "@/components/shape-mark";
 
 function timeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
@@ -18,58 +18,51 @@ export function LiveRoster({
   const sortedOut = [...checkedOut].sort((a, b) => a.displayName.localeCompare(b.displayName));
 
   return (
-    <div className="space-y-4">
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium">Presentes</span>
+    <div className="space-y-6">
+      <section aria-labelledby="roster-presentes">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 id="roster-presentes" className="text-base font-bold">Presentes</h3>
           <Badge variant="secondary">{sortedPresent.length}</Badge>
         </div>
         {sortedPresent.length === 0 ? (
-          <div className="text-sm text-muted-foreground">Aún no hay asistentes activos.</div>
+          <p className="text-sm text-muted-foreground">Todavía no hay asistentes. Aparecerán aquí al registrar su asistencia.</p>
         ) : (
-          <ul className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+          <ul className="max-h-80 divide-y overflow-y-auto border-y">
             {sortedPresent.map((p) => {
-              const style = groupStyle(canonicalGroup(p.group));
+              const key = estamentoOf(p.group);
               return (
-                <li key={p.userId} className="flex items-center gap-2 text-sm">
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`} />
-                  <span className="flex-1 truncate">{p.displayName}</span>
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    {p.modality === "online" ? (
-                      <Wifi className="h-3.5 w-3.5" />
-                    ) : (
-                      <MapPin className="h-3.5 w-3.5" />
-                    )}
-                    {timeLabel(p.timestamp)}
+                <li key={p.userId} className="flex items-center gap-2 py-2 text-sm">
+                  <ShapeMark estamento={key} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{p.displayName}</span>
+                    <span className="block text-xs text-muted-foreground">{ESTAMENTOS[key].short}</span>
+                  </span>
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {p.modality === "online" ? "Online" : "Presencial"} · {timeLabel(p.timestamp)}
                   </span>
                 </li>
               );
             })}
           </ul>
         )}
-      </div>
+      </section>
 
       {sortedOut.length > 0 && (
-        <div className="border-t pt-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-muted-foreground">Retirados</span>
+        <section aria-labelledby="roster-retirades">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 id="roster-retirades" className="text-base font-bold">Retirades</h3>
             <Badge variant="outline">{sortedOut.length}</Badge>
           </div>
-          <ul className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+          <ul className="max-h-40 divide-y overflow-y-auto border-y">
             {sortedOut.map((p) => (
-              <li
-                key={p.userId}
-                className="flex items-center gap-2 text-sm text-muted-foreground"
-              >
-                <LogOut className="h-3.5 w-3.5 shrink-0" />
-                <span className="flex-1 truncate line-through">{p.displayName}</span>
-                {p.checkedOutAt && (
-                  <span className="text-xs">se retiró {timeLabel(p.checkedOutAt)}</span>
-                )}
+              <li key={p.userId} className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+                <ShapeMark estamento={estamentoOf(p.group)} filled={false} />
+                <span className="min-w-0 flex-1 truncate">{p.displayName}</span>
+                {p.checkedOutAt && <span className="text-xs tabular-nums">Se retiró a las {timeLabel(p.checkedOutAt)}</span>}
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
     </div>
   );

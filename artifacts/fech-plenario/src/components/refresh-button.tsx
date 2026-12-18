@@ -26,7 +26,7 @@ export function RefreshButton({
       disabled={fetching}
       onClick={() => void refreshActiveQueries(queryClient)}
     >
-      <RefreshCw className={`h-4 w-4 ${iconOnly ? "" : "mr-2"} ${fetching ? "animate-spin" : ""}`} />
+      <RefreshCw className={`h-4 w-4 ${fetching ? "animate-spin" : ""}`} />
       {!iconOnly && "Actualizar"}
     </Button>
   );

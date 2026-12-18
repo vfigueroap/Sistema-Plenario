@@ -14,8 +14,14 @@ function generateSessionCode(): string {
   return randomBytes(3).toString("hex").toUpperCase();
 }
 
-router.get("/sessions", requireAuth, async (_req, res): Promise<void> => {
-  await sendShared(res, "sessions:list", async () => {
+// El enlace se publica como href en el portal: solo http(s), nunca javascript: u otros esquemas.
+const isInvalidLink = (link: unknown) =>
+  typeof link === "string" && link.trim() !== "" && !(/^https?:\/\//i.test(link.trim()) && URL.canParse(link.trim()));
+
+router.get("/sessions", requireAuth, async (req, res): Promise<void> => {
+  // The check-in code proves presence, so only admins may read it; the shared cache needs one entry per role.
+  const isAdmin = req.session.rol === "admin";
+  await sendShared(res, isAdmin ? "sessions:list:admin" : "sessions:list", async () => {
     const sessions = await db
       .select()
       .from(plenariasTable)
@@ -29,7 +35,7 @@ router.get("/sessions", requireAuth, async (_req, res): Promise<void> => {
         location: s.location,
         scheduledAt: s.scheduledAt,
         status: s.status,
-        sessionCode: s.sessionCode,
+        sessionCode: isAdmin ? s.sessionCode : undefined,
         meetingLink: s.meetingLink,
         actaObjectPath: s.actaObjectPath,
         actaFileName: s.actaFileName,
@@ -50,6 +56,10 @@ router.post("/sessions", requireAdmin, async (req, res): Promise<void> => {
     return;
   }
 
+  if (isInvalidLink(meetingLink)) {
+    res.status(400).json({ error: "El enlace debe comenzar con http:// o https://" });
+    return;
+  }
   const sessionCode = generateSessionCode();
   await lockCouncilWeights();
   const [session] = await db
@@ -126,7 +136,7 @@ router.get("/sessions/:id", requireAuth, async (req, res): Promise<void> => {
     location: session.location,
     scheduledAt: session.scheduledAt,
     status: session.status,
-    sessionCode: session.sessionCode,
+    sessionCode: req.session.rol === "admin" ? session.sessionCode : undefined,
     meetingLink: session.meetingLink,
     actaObjectPath: session.actaObjectPath,
     actaFileName: session.actaFileName,
@@ -151,6 +161,10 @@ router.patch("/sessions/:id", requireAdmin, async (req, res): Promise<void> => {
   const {
     title, status, location, scheduledAt, meetingLink, actaObjectPath, actaFileName, official,
   } = req.body;
+  if (isInvalidLink(meetingLink)) {
+    res.status(400).json({ error: "El enlace debe comenzar con http:// o https://" });
+    return;
+  }
   const updates: Record<string, unknown> = {};
   if (title !== undefined) updates.title = title;
   if (status !== undefined) updates.status = status;

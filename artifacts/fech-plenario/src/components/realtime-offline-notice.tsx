@@ -67,11 +67,12 @@ export function RealtimeOfflineNotice() {
       : "La conexión en vivo lleva un rato interrumpida. Los datos pueden estar desactualizados mientras se reintenta reconectar.";
 
   return (
+    // Fijo abajo: si empujara la página, un clic podría caer en otro botón.
     <div
       role="alert"
       aria-live="assertive"
       className={cn(
-        "border-b border-amber-300 bg-amber-50 text-amber-900",
+        "fixed inset-x-0 bottom-0 z-40 border-t-2 border-abstencion bg-card text-abstencion",
       )}
     >
       <div className="container mx-auto flex items-start gap-3 px-4 py-2.5 text-sm">
@@ -84,7 +85,7 @@ export function RealtimeOfflineNotice() {
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="Descartar aviso"
-          className="-mr-1 shrink-0 rounded-md p-1 text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900"
+          className="-my-2 flex h-11 w-11 shrink-0 items-center justify-center hover:text-foreground"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>

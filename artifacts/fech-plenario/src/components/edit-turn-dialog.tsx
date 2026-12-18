@@ -15,6 +15,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useToast } from "@/hooks/use-toast";
 import { useRegularSpeakers } from "@/lib/regular-speakers";
 
+// La opción elegida se marca en tinta, nunca con el granate de la acción principal.
+const SELECTED = "border-foreground bg-muted font-bold";
+
 const split = (total: number) => ({ min: String(Math.floor(total / 60)), sec: String(total % 60) });
 const join = (min: string, sec: string) =>
   Math.max(0, (parseInt(min, 10) || 0) * 60 + (parseInt(sec, 10) || 0));
@@ -42,7 +45,7 @@ function TimeFields({
       <div className="flex items-center gap-2">
         <Input id={`${idPrefix}-min`} type="number" min={0} value={min} onChange={(e) => onMin(e.target.value)} disabled={disabled} className="w-20" />
         <span className="text-sm text-muted-foreground">min</span>
-        <Input type="number" min={0} max={59} value={sec} onChange={(e) => onSec(e.target.value)} disabled={disabled} className="w-20" />
+        <Input type="number" min={0} max={59} value={sec} onChange={(e) => onSec(e.target.value)} disabled={disabled} className="w-20" aria-label={`${label}, segundos`} />
         <span className="text-sm text-muted-foreground">seg</span>
       </div>
     </div>
@@ -134,8 +137,8 @@ export function EditTurnDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label="Editar intervención">
-          <Pencil className="h-3.5 w-3.5" />
+        <Button size="icon" variant="ghost" aria-label={`Editar la intervención de ${turn.label}`}>
+          <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -147,22 +150,22 @@ export function EditTurnDialog({
         </DialogHeader>
         <form onSubmit={save} className="space-y-4">
           {individual ? (
-            <div className="space-y-2">
-              <Label>Quién intervino</Label>
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-medium">Quién intervino</legend>
               <div className="grid grid-cols-2 gap-2">
-                <Button type="button" size="sm" variant={mode === "name" ? "default" : "outline"} onClick={() => setMode("name")}>
+                <Button type="button" size="sm" variant="outline" aria-pressed={mode === "name"} className={mode === "name" ? SELECTED : undefined} onClick={() => setMode("name")}>
                   Nombre libre
                 </Button>
-                <Button type="button" size="sm" variant={mode === "member" ? "default" : "outline"} onClick={() => setMode("member")}>
+                <Button type="button" size="sm" variant="outline" aria-pressed={mode === "member"} className={mode === "member" ? SELECTED : undefined} onClick={() => setMode("member")}>
                   Integrante
                 </Button>
               </div>
               {mode === "name" ? (
                 <>
-                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre de quien intervino" />
+                  <Input aria-label="Nombre de quien intervino" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre de quien intervino" />
                   {(regulars ?? []).filter((r) => r.active).length > 0 && (
                     <Select value="" onValueChange={(v) => setName(v)}>
-                      <SelectTrigger><SelectValue placeholder="O elegir un interviniente regular" /></SelectTrigger>
+                      <SelectTrigger aria-label="Interviniente regular"><SelectValue placeholder="O elegir un interviniente regular" /></SelectTrigger>
                       <SelectContent>
                         {(regulars ?? []).filter((r) => r.active).map((r) => (
                           <SelectItem key={r.id} value={r.name}>{r.name}</SelectItem>
@@ -173,7 +176,7 @@ export function EditTurnDialog({
                 </>
               ) : (
                 <Select value={memberId} onValueChange={setMemberId}>
-                  <SelectTrigger><SelectValue placeholder="Selecciona une integrante" /></SelectTrigger>
+                  <SelectTrigger aria-label="Integrante"><SelectValue placeholder="Selecciona une integrante" /></SelectTrigger>
                   <SelectContent>
                     {[...members]
                       .sort((a, b) => a.displayName.localeCompare(b.displayName))
@@ -183,14 +186,14 @@ export function EditTurnDialog({
                   </SelectContent>
                 </Select>
               )}
-            </div>
+            </fieldset>
           ) : (
             <p className="text-sm text-muted-foreground">Las palabras colectivas solo permiten editar tiempos.</p>
           )}
           <div className="space-y-1">
-            <Label>Categoría</Label>
+            <Label htmlFor={`cat-${turn.id}`}>Categoría</Label>
             <Select value={category} onValueChange={(v) => setCategory(v as "pleno" | "base")}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id={`cat-${turn.id}`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="pleno">Integrante del Pleno</SelectItem>
                 <SelectItem value="base">Estudiante de Base</SelectItem>

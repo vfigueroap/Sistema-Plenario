@@ -1,90 +1,36 @@
-import { ResultsLegend } from "@/components/results-bar";
+import { CandidateResultsBar, ResultsBar } from "@/components/results-bar";
+import { Button } from "@/components/ui/button";
 import { liveQueryInterval } from "@/lib/realtime";
 import { useGetTopicResults, getGetTopicResultsQueryKey } from "@workspace/api-client-react";
-import { Spinner } from "@/components/ui/spinner";
-
-const CANDIDATE_COLORS = [
-  "bg-lime-500",
-  "bg-sky-500",
-  "bg-violet-500",
-  "bg-amber-500",
-  "bg-rose-500",
-  "bg-teal-500",
-  "bg-indigo-500",
-  "bg-orange-500",
-];
 
 export function TopicResultsView({ topicId }: { topicId: number }) {
-  const { data: results, isLoading } = useGetTopicResults(topicId, {
-    // Realtime `votes:changed` drives instant updates; this poll is only a
-    // fallback for when the socket is down (relaxed from 5s to cut load at scale).
+  const { data: results, isLoading, isError, refetch } = useGetTopicResults(topicId, {
     query: { refetchInterval: liveQueryInterval, queryKey: getGetTopicResultsQueryKey(topicId) },
   });
 
-  if (isLoading) return <Spinner />;
-  if (!results) return null;
-
-  const isCandidate = results.type === "candidato";
-
-  if (isCandidate) {
-    const candidates = [...(results.candidates ?? [])].sort((a, b) => b.weight - a.weight);
-    return (
-      <div className="space-y-3 mt-4">
-        {candidates.length === 0 && (
-          <div className="text-sm text-muted-foreground">Sin candidates.</div>
-        )}
-        {candidates.map((c, i) => (
-          <div key={c.candidateId}>
-            <div className="flex justify-between text-sm mb-1">
-              <span className="font-medium">{c.name}</span>
-              <span className="text-muted-foreground">
-                {c.weight.toFixed(2)} · {c.count} voto(s) ({c.percentage.toFixed(1)}%)
-              </span>
-            </div>
-            <div className="h-3 w-full rounded-full bg-gray-100 overflow-hidden">
-              <div
-                style={{ width: `${c.percentage}%` }}
-                className={`h-full transition-all duration-500 ${CANDIDATE_COLORS[i % CANDIDATE_COLORS.length]}`}
-              />
-            </div>
-          </div>
-        ))}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm border-t pt-3">
-          <div className="border-l-4 border-yellow-500 pl-2">
-            <div className="font-semibold">Abstención</div>
-            <div>{(results.abstenciónWeight ?? 0).toFixed(2)}</div>
-          </div>
-          <div className="border-l-4 border-gray-400 pl-2">
-            <div className="font-semibold">Sin Voto</div>
-            <div>{(results.sinVotoWeight ?? 0).toFixed(2)}</div>
-          </div>
-          <div className="border-l-4 border-gray-200 pl-2">
-            <div className="font-semibold">Ausente</div>
-            <div>{(results.ausenteWeight ?? 0).toFixed(2)}</div>
-          </div>
-          <div className="border-l-4 border-primary pl-2">
-            <div className="font-semibold">Votaron</div>
-            <div>{results.votedCount ?? 0} / {results.eligibleCount ?? 0}</div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const percentages = results.percentages;
-  if (!percentages) return null;
+  if (isLoading) return <p role="status" className="py-3 text-sm">Cargando escrutinio…</p>;
+  // Con datos previos, un sondeo fallido no debe borrar el escrutinio.
+  if (isError && !results) return (
+    <div role="alert" className="space-y-3 py-3">
+      <p>No se pudo cargar el escrutinio.</p>
+      <Button variant="outline" onClick={() => void refetch()}>Reintentar</Button>
+    </div>
+  );
+  if (!results) return <p className="py-3 text-sm">El escrutinio aún no está disponible. Vuelve a consultar al cerrar la votación.</p>;
 
   return (
-    <div className="space-y-4 mt-4">
-      <div className="flex h-6 w-full rounded-full overflow-hidden">
-        <div style={{ width: `${percentages.favor}%` }} className="bg-lime-500 transition-all duration-500" />
-        <div style={{ width: `${percentages.contra}%` }} className="bg-red-600 transition-all duration-500" />
-        <div style={{ width: `${percentages.abstención}%` }} className="bg-yellow-500 transition-all duration-500" />
-        <div style={{ width: `${percentages.sinVoto}%` }} className="bg-gray-400 transition-all duration-500" />
-        <div style={{ width: `${percentages.ausente}%` }} className="bg-gray-200 transition-all duration-500" />
-      </div>
-
-      <ResultsLegend percentages={percentages} size="sm" />
+    <div className="mt-4 space-y-3">
+      {results.type === "candidato" ? (
+        <>
+          <CandidateResultsBar candidates={results.candidates ?? []} />
+          <dl className="grid grid-cols-2 gap-3 border-t border-border py-3 text-sm tabular-nums md:grid-cols-4">
+            <div><dt className="font-semibold text-abstencion">Abstención</dt><dd>{(results.abstenciónWeight ?? 0).toFixed(2)}</dd></div>
+            <div><dt className="font-semibold">Sin voto</dt><dd>{(results.sinVotoWeight ?? 0).toFixed(2)}</dd></div>
+            <div><dt className="font-semibold">Ausente</dt><dd>{(results.ausenteWeight ?? 0).toFixed(2)}</dd></div>
+            <div><dt className="font-semibold">Personas que votaron</dt><dd>{results.votedCount ?? 0} de {results.eligibleCount ?? 0}</dd></div>
+          </dl>
+        </>
+      ) : <ResultsBar percentages={results.percentages} />}
     </div>
   );
 }

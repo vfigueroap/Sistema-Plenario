@@ -5,17 +5,15 @@
 /* Tipografías de la marca. Los archivos van en public/fonts/ (ver LEEME.txt).
    Mientras no estén, se usan las fuentes instaladas o la alternativa del sistema. */
 @font-face { font-family: "Alte Haas Grotesk"; font-weight: 400; font-style: normal; font-display: swap;
-  src: local("Alte Haas Grotesk"), local("AlteHaasGrotesk"), url("/fonts/AlteHaasGrotesk.woff2") format("woff2"), url("/fonts/AlteHaasGrotesk.ttf") format("truetype"); }
+  src: local("Alte Haas Grotesk"), local("AlteHaasGrotesk"), url("/fonts/AlteHaasGrotesk.ttf") format("truetype"); }
 @font-face { font-family: "Alte Haas Grotesk"; font-weight: 700; font-style: normal; font-display: swap;
-  src: local("Alte Haas Grotesk Bold"), local("AlteHaasGrotesk-Bold"), url("/fonts/AlteHaasGrotesk_Bold.woff2") format("woff2"), url("/fonts/AlteHaasGrotesk_Bold.ttf") format("truetype"); }
+  src: local("Alte Haas Grotesk Bold"), local("AlteHaasGrotesk-Bold"), url("/fonts/AlteHaasGrotesk_Bold.ttf") format("truetype"); }
 @font-face { font-family: "Creato Display"; font-weight: 400; font-style: normal; font-display: swap;
-  src: local("Creato Display"), local("CreatoDisplay-Regular"), url("/fonts/CreatoDisplay-Regular.woff2") format("woff2"), url("/fonts/CreatoDisplay-Regular.otf") format("opentype"); }
+  src: local("Creato Display"), local("CreatoDisplay-Regular"), url("/fonts/CreatoDisplay-Regular.otf") format("opentype"); }
 @font-face { font-family: "Creato Display"; font-weight: 500; font-style: normal; font-display: swap;
-  src: local("Creato Display Medium"), local("CreatoDisplay-Medium"), url("/fonts/CreatoDisplay-Medium.woff2") format("woff2"), url("/fonts/CreatoDisplay-Medium.otf") format("opentype"); }
+  src: local("Creato Display Medium"), local("CreatoDisplay-Medium"), url("/fonts/CreatoDisplay-Medium.otf") format("opentype"); }
 @font-face { font-family: "Creato Display"; font-weight: 700; font-style: normal; font-display: swap;
-  src: local("Creato Display Bold"), local("CreatoDisplay-Bold"), url("/fonts/CreatoDisplay-Bold.woff2") format("woff2"), url("/fonts/CreatoDisplay-Bold.otf") format("opentype"); }
-
-@custom-variant dark (&:is(.dark *));
+  src: local("Creato Display Bold"), local("CreatoDisplay-Bold"), url("/fonts/CreatoDisplay-Bold.otf") format("opentype"); }
 
 @theme inline {
   --font-sans: "Alte Haas Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -36,108 +34,68 @@
 
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-primary-border: var(--primary-border);
+  --color-primary-border: hsl(var(--primary-border));
 
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-secondary-border: var(--secondary-border);
+  --color-secondary-border: hsl(var(--secondary-border));
 
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-muted-border: var(--muted-border);
+  --color-muted-border: hsl(var(--muted-border));
 
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-accent-border: var(--accent-border);
+  --color-accent-border: hsl(var(--accent-border));
 
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-destructive-border: var(--destructive-border);
+  --color-destructive-border: hsl(var(--destructive-border));
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-favor: hsl(var(--favor));
+  --color-contra: hsl(var(--contra));
+  --color-abstencion: hsl(var(--abstencion));
+  --color-estamento: hsl(var(--estamento));
+
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
 }
 
 :root {
-  --background: 0 0% 100%;
-  --foreground: 220 30% 15%;
-  --border: 220 20% 90%;
-  --input: 220 20% 90%;
-  --ring: 346 72% 32%;
-
-  --card: 0 0% 100%;
-  --card-foreground: 220 30% 15%;
-  --card-border: 220 20% 90%;
-
-  --popover: 0 0% 100%;
-  --popover-foreground: 220 30% 15%;
-  --popover-border: 220 20% 90%;
-
-  --primary: 346 72% 32%;
-  --primary-foreground: 0 0% 100%;
-  --primary-border: 346 72% 22%;
-
-  --secondary: 0 0% 96%;
-  --secondary-foreground: 220 30% 15%;
-  --secondary-border: 220 20% 86%;
-
-  --muted: 220 20% 96%;
-  --muted-foreground: 220 20% 40%;
-  --muted-border: 220 20% 86%;
-
-  --accent: 285 40% 47%;
-  --accent-foreground: 0 0% 100%;
-  --accent-border: 285 40% 37%;
-
-  --destructive: 0 80% 40%;
-  --destructive-foreground: 0 0% 100%;
-  --destructive-border: 0 80% 30%;
-
-  --radius: 0.25rem;
-
-  --chart-1: 346 72% 32%;
-  --chart-2: 350 75% 50%;
-  --chart-3: 38 92% 54%;
-  --chart-4: 285 40% 47%;
-  --chart-5: 0 0% 14%;
-}
-
-.dark {
-  --background: 220 30% 10%;
-  --foreground: 0 0% 98%;
-  --border: 220 20% 20%;
-  --input: 220 20% 20%;
-  --ring: 346 70% 50%;
-
-  --card: 220 30% 12%;
-  --card-foreground: 0 0% 98%;
-  --card-border: 220 20% 20%;
-
-  --popover: 220 30% 12%;
-  --popover-foreground: 0 0% 98%;
-  --popover-border: 220 20% 20%;
-
-  --primary: 346 70% 45%;
-  --primary-foreground: 0 0% 100%;
-  --primary-border: 346 70% 35%;
-
-  --secondary: 220 20% 20%;
-  --secondary-foreground: 0 0% 98%;
-  --secondary-border: 220 20% 30%;
-
-  --muted: 220 20% 16%;
-  --muted-foreground: 220 10% 60%;
-  --muted-border: 220 20% 26%;
-
-  --accent: 285 40% 55%;
-  --accent-foreground: 0 0% 100%;
-  --accent-border: 285 40% 45%;
-
-  --destructive: 0 80% 50%;
-  --destructive-foreground: 0 0% 100%;
-  --destructive-border: 0 80% 40%;
+  /* Valores y usos en DESIGN.md */
+  --background: 40.0 14.3% 95.9%; /* #F6F5F3 */
+  --foreground: 222.0 15.2% 12.9%; /* #1C1F26 */
+  --border: 222.9 14.3% 90.4%; /* #E3E5EA */
+  --input: 221.1 8.4% 55.9%; /* #858B98 */
+  --ring: 222.0 15.2% 12.9%; /* #1C1F26 */
+  --card: 0.0 0.0% 100.0%; /* #FFFFFF */
+  --card-foreground: 222.0 15.2% 12.9%; /* #1C1F26 */
+  --card-border: 222.9 14.3% 90.4%; /* #E3E5EA */
+  --popover: 0.0 0.0% 100.0%; /* #FFFFFF */
+  --popover-foreground: 222.0 15.2% 12.9%; /* #1C1F26 */
+  --popover-border: 222.9 14.3% 90.4%; /* #E3E5EA */
+  --primary: 346.2 71.8% 32.0%; /* #8C1732 */
+  --primary-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
+  --primary-border: 346.3 71.9% 25.1%; /* #6E1227 */
+  --secondary: 0.0 0.0% 100.0%; /* #FFFFFF */
+  --secondary-foreground: 222.0 15.2% 12.9%; /* #1C1F26 */
+  --secondary-border: 221.1 8.4% 55.9%; /* #858B98 */
+  --muted: 45.0 11.1% 92.9%; /* #EFEEEB */
+  --muted-foreground: 222.9 10.3% 39.8%; /* #5B6170 */
+  --muted-border: 222.9 14.3% 90.4%; /* #E3E5EA */
+  --accent: 45.0 11.1% 92.9%; /* #EFEEEB */
+  --accent-foreground: 222.0 15.2% 12.9%; /* #1C1F26 */
+  --accent-border: 221.1 8.4% 55.9%; /* #858B98 */
+  --destructive: 4.2 76.5% 40.0%; /* #B42318 */
+  --destructive-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
+  --destructive-border: 4.4 76.5% 31.8%; /* #8F1C13 */
+  --favor: 144.6 45.3% 33.7%; /* #2F7D4F */
+  --contra: 4.2 76.5% 40.0%; /* #B42318 */
+  --abstencion: 37.3 85.2% 29.2%; /* #8A5A0B */
+  --estamento: 213.8 64.7% 33.3%; /* #1E4E8C */
+  --radius: 2px;
 }
 
 @layer base {
@@ -150,93 +108,21 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-display;
   }
-}
-
-@layer utilities {
-  .fech-stripe {
-    background-image: linear-gradient(to right, #8e1530, #e0203f, #f5a623, #9b4bb0);
+  a[href], button, summary, select, label[for], [role="button"], [role="tab"], [role="switch"], input[type="checkbox"], input[type="radio"] {
+    cursor: pointer;
   }
-
-  @keyframes fech-fade-up {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: none; }
+  :disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
   }
-  @keyframes fech-gradient {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
-  @keyframes fech-slide {
-    to { background-position: 200% 50%; }
-  }
-  @keyframes fech-breathe {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.07); }
-  }
-  @keyframes fech-float {
-    0%, 100% { transform: translateY(0); filter: drop-shadow(0 0 0 rgba(224, 32, 63, 0)); }
-    50% { transform: translateY(-3px); filter: drop-shadow(0 4px 6px rgba(224, 32, 63, 0.35)); }
-  }
-  @keyframes fech-spark {
-    0%, 100% { opacity: 0.25; transform: scale(0.6) rotate(0deg); }
-    50% { opacity: 1; transform: scale(1.1) rotate(35deg); }
-  }
-
-  .fech-appear {
-    animation: fech-fade-up 0.55s ease both;
-  }
-  .fech-stripe-anim {
-    background-size: 300% 100%;
-    animation: fech-gradient 7s ease infinite;
-  }
-  .fech-title-grad {
-    background-image: linear-gradient(90deg, #111827 0%, #8e1530 50%, #111827 100%);
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: fech-gradient 9s ease infinite;
-  }
-  .fech-num-grad {
-    background-image: linear-gradient(100deg, #8e1530 0%, #e0203f 25%, #f5a623 50%, #9b4bb0 75%, #8e1530 100%);
-    background-size: 200% 100%;
-    background-repeat: repeat-x;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 2px 5px rgba(224, 32, 63, 0.35));
-    animation: fech-slide 3.6s linear infinite, fech-breathe 3.2s ease-in-out infinite;
-  }
-  .fech-logo {
-    animation: fech-float 4.5s ease-in-out infinite;
-  }
-  .fech-lift {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-  .fech-lift:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 18px -10px rgba(142, 21, 48, 0.4);
-  }
-  .fech-spark {
-    animation: fech-spark 2.2s ease-in-out infinite;
-  }
-  .fech-stat {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-  .fech-stat:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 18px -8px rgba(142, 21, 48, 0.35);
-    position: relative;
-    z-index: 1;
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .fech-appear, .fech-stripe-anim, .fech-title-grad, .fech-num-grad, .fech-spark, .fech-logo {
-      animation: none;
-    }
-    .fech-title-grad {
-      color: #111827;
-      background: none;
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
     }
   }
 }

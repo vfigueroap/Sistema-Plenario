@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLogout, useGetMe } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -13,9 +14,10 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
   return (
     <Link
       href={href}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "border-b-2 pb-0.5 transition-colors",
-        active ? "border-white font-medium" : "border-transparent hover:border-white/50",
+        "flex min-h-16 items-center border-b-4 px-3 pt-1 text-sm transition-colors",
+        active ? "border-primary font-bold" : "border-transparent hover:border-input",
       )}
     >
       {children}
@@ -26,13 +28,18 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { data: user } = useGetMe();
   const logout = useLogout();
+  const queryClient = useQueryClient();
   const [location, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const handleLogout = () => {
     setMenuOpen(false);
     logout.mutate(undefined, {
-      onSuccess: () => setLocation("/login")
+      // Otra persona puede ingresar en este navegador: no debe ver datos de esta cuenta.
+      onSuccess: () => {
+        queryClient.clear();
+        setLocation("/login");
+      },
     });
   };
 
@@ -56,22 +63,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="shadow-sm">
-        <div className="h-1.5 fech-stripe" />
-        <div className="bg-primary text-primary-foreground">
-          <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-            <div className="font-bold text-lg tracking-tight flex gap-4 items-center">
-              <span className="flex items-center gap-2">
-                <span className="flex gap-0.5" aria-hidden>
-                  <span className="h-3 w-3 rounded-full bg-[#e0203f]" />
-                  <span className="h-3 w-3 rounded-full bg-[#f5a623]" />
-                  <span className="h-3 w-3 rounded-full bg-[#9b4bb0]" />
-                </span>
+    <div className="min-h-screen flex flex-col bg-background">
+      <header className="border-b-2 border-foreground bg-card">
+          <div className="container mx-auto flex min-h-16 items-center justify-between gap-4 px-4">
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-3 font-display text-lg font-bold">
+                <img src={`${import.meta.env.BASE_URL}logo-fech.png`} alt="" width={22} height={44} className="h-11 w-auto" />
                 FECh Plenario
               </span>
               {navItems.length > 0 && (
-                <nav className="hidden md:flex gap-4 ml-6 text-sm font-normal">
+                <nav aria-label="Principal" className="ml-4 hidden lg:flex">
                   {navItems.map((item) => (
                     <NavLink key={item.href} href={item.href} active={location === item.href}>
                       {item.label}
@@ -82,16 +83,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Acciones de escritorio */}
-            <div className="hidden md:flex items-center gap-4 text-sm">
+            <div className="hidden lg:flex items-center gap-4 text-sm">
               <RealtimeStatusBadge />
               <RefreshButton />
               <span className="hidden sm:inline">{user?.displayName}</span>
-              <Link href="/settings" className="hover:underline">Ajustes</Link>
+              <Link href="/settings" className="underline-offset-4 hover:underline">Ajustes</Link>
               <Button variant="secondary" size="sm" onClick={handleLogout} disabled={logout.isPending}>Salir</Button>
             </div>
 
             {/* Menú móvil */}
-            <div className="flex items-center gap-2 md:hidden">
+            <div className="flex items-center gap-2 lg:hidden">
               <RefreshButton iconOnly />
               <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                 <SheetTrigger asChild>
@@ -107,16 +108,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     {user?.displayName && (
                       <span className="text-sm text-muted-foreground">{user.displayName}</span>
                     )}
-                    <RealtimeStatusBadge className="bg-muted text-muted-foreground" />
+                    <RealtimeStatusBadge />
                   </div>
-                  <nav className="mt-6 flex flex-col gap-1 text-base">
+                  <nav aria-label="Menú" className="mt-6 flex flex-col gap-1 text-base">
                     {navItems.map((item) => (
                       <SheetClose asChild key={item.href}>
                         <Link
                           href={item.href}
                           className={cn(
-                            "rounded-md px-3 py-2 transition-colors",
-                            location === item.href ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted",
+                            "flex min-h-11 items-center border-l-4 px-3 transition-colors",
+                            location === item.href ? "border-primary font-bold" : "border-transparent hover:bg-muted",
                           )}
                         >
                           {item.label}
@@ -129,8 +130,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         <Link
                           href={item.href}
                           className={cn(
-                            "rounded-md px-3 py-2 transition-colors",
-                            location === item.href ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted",
+                            "flex min-h-11 items-center border-l-4 px-3 transition-colors",
+                            location === item.href ? "border-primary font-bold" : "border-transparent hover:bg-muted",
                           )}
                         >
                           {item.label}
@@ -150,7 +151,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </Sheet>
             </div>
           </div>
-        </div>
       </header>
       <RealtimeOfflineNotice />
       <main className="flex-1 container mx-auto px-4 py-8">

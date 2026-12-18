@@ -1,22 +1,20 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { useGetMe, useLogout } from "@workspace/api-client-react";
 import { useUserLive } from "@/hooks/use-user-live";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Ban } from "lucide-react";
 
 function DisabledAccountScreen({ name }: { name: string }) {
   const [, setLocation] = useLocation();
   const logout = useLogout();
+  const queryClient = useQueryClient();
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-muted/30">
+    <div className="min-h-screen flex items-center justify-center p-4 ">
       <Card className="max-w-md w-full">
         <CardContent className="p-8 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50">
-            <Ban className="h-7 w-7 text-red-600" />
-          </div>
           <div>
             <h1 className="text-xl font-bold">Cuenta inhabilitada</h1>
             <p className="text-muted-foreground mt-2 text-sm">
@@ -26,9 +24,9 @@ function DisabledAccountScreen({ name }: { name: string }) {
           <Button
             variant="outline"
             className="w-full"
-            onClick={() => logout.mutate(undefined, { onSuccess: () => setLocation("/login") })}
+            onClick={() => logout.mutate(undefined, { onSuccess: () => { queryClient.clear(); setLocation("/login"); } })}
           >
-            Cerrar sesión
+            Salir de mi cuenta
           </Button>
         </CardContent>
       </Card>

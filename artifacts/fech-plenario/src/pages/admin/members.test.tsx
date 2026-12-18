@@ -43,3 +43,11 @@ describe("member credential privacy", () => {
     expect(screen.getByRole("button", { name: "Restablecer" })).toBeInTheDocument();
   });
 });
+
+it("exposes the inline weight editor through a named button", () => {
+  renderMembers();
+  const edit = screen.getByRole("button", { name: "Editar ponderación de Test Member (1)" });
+  expect(edit).toBeInstanceOf(HTMLButtonElement);
+  fireEvent.click(edit);
+  expect(screen.getByRole("spinbutton", { name: "Ponderación de Test Member" })).toHaveFocus();
+});

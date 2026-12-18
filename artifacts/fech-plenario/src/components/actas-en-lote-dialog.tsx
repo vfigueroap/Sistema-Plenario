@@ -15,8 +15,10 @@ const fechaDelNombre = (nombre: string): string | null => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 };
 
-const fechaDeLaSesion = (iso: string): string =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" }).format(new Date(iso));
+const fechaDeLaSesion = (iso: string): string | null => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" }).format(date);
+};
 
 export function ActasEnLoteDialog({ sessions }: { sessions: Session[] }) {
   const [open, setOpen] = useState(false);
@@ -35,6 +37,7 @@ export function ActasEnLoteDialog({ sessions }: { sessions: Session[] }) {
     const ordenados = [...archivos].sort((a, b) => a.name.localeCompare(b.name, "es"));
     setFilas(ordenados.map((f) => ({ nombre: f.name, estado: "pendiente", detalle: "En espera" })));
     setTrabajando(true);
+    const sesionesConActa = new Set(sessions.filter((s) => s.actaObjectPath).map((s) => s.id));
     let subidas = 0;
     for (let i = 0; i < ordenados.length; i++) {
       const archivo = ordenados[i];
@@ -52,14 +55,14 @@ export function ActasEnLoteDialog({ sessions }: { sessions: Session[] }) {
         marcar(i, { estado: "error", detalle: `No hay una sesión del ${fecha.split("-").reverse().join("-")}` });
         continue;
       }
-      if (sesion.actaObjectPath) {
+      if (sesionesConActa.has(sesion.id)) {
         marcar(i, { estado: "omitido", detalle: `${sesion.title} ya tiene un acta, no se reemplazó` });
         continue;
       }
       marcar(i, { estado: "subiendo", detalle: `Subiendo a ${sesion.title}` });
-      const resultado = await uploadFile(archivo);
+      const resultado = await uploadFile(archivo).catch(() => null);
       if (!resultado) {
-        marcar(i, { estado: "error", detalle: "No se pudo subir el archivo" });
+        marcar(i, { estado: "error", detalle: "No se pudo subir el archivo. Vuelve a seleccionarlo para reintentar." });
         continue;
       }
       try {
@@ -67,14 +70,15 @@ export function ActasEnLoteDialog({ sessions }: { sessions: Session[] }) {
           id: sesion.id,
           data: { actaObjectPath: resultado.objectPath, actaFileName: archivo.name },
         });
+        sesionesConActa.add(sesion.id);
         subidas++;
         marcar(i, { estado: "listo", detalle: `Subida a ${sesion.title}` });
       } catch {
-        marcar(i, { estado: "error", detalle: "Se subió el archivo pero no se pudo asociar a la sesión" });
+        marcar(i, { estado: "error", detalle: "El archivo se subió, pero no se pudo asociar a la sesión. Puedes volver a seleccionarlo." });
       }
     }
+    await queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
     setTrabajando(false);
-    queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
     toast({ title: subidas === 1 ? "1 acta subida" : `${subidas} actas subidas` });
   };
 
@@ -106,22 +110,22 @@ export function ActasEnLoteDialog({ sessions }: { sessions: Session[] }) {
           }}
         />
         <Button onClick={() => entrada.current?.click()} disabled={trabajando}>
-          {trabajando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-          Elegir los PDF
+          {trabajando ? <Loader2 className="mr-2 h-4 w-4 motion-safe:animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+          {trabajando ? "Procesando archivos…" : "Elegir los PDF"}
         </Button>
         {filas.length > 0 && (
-          <ul className="divide-y rounded-md border text-sm">
-            {filas.map((f) => (
-              <li key={f.nombre} className="flex items-start gap-2 px-3 py-2">
+          <ul aria-live="polite" className="divide-y divide-border border-y border-border text-sm">
+            {filas.map((f, i) => (
+              <li key={i} className="flex items-start gap-2 py-3">
                 {f.estado === "listo" ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
                 ) : f.estado === "error" || f.estado === "omitido" ? (
-                  <CircleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${f.estado === "error" ? "text-red-600" : "text-amber-600"}`} />
+                  <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 ) : (
-                  <Loader2 className={`mt-0.5 h-4 w-4 shrink-0 text-muted-foreground ${f.estado === "subiendo" ? "animate-spin" : ""}`} />
+                  <Loader2 className={`mt-0.5 h-4 w-4 shrink-0 text-muted-foreground ${f.estado === "subiendo" ? "motion-safe:animate-spin" : ""}`} />
                 )}
                 <div className="min-w-0">
-                  <div className="truncate font-medium">{f.nombre}</div>
+                  <div className="break-words font-medium">{f.nombre}</div>
                   <div className="text-xs text-muted-foreground">{f.detalle}</div>
                 </div>
               </li>

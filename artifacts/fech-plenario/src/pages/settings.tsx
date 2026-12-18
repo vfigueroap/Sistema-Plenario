@@ -30,7 +30,7 @@ export default function Settings() {
 
     changePassword.mutate({ data: { currentPassword, newPassword } }, {
       onSuccess: () => {
-        toast({ title: "Contraseña actualizada exitosamente" });
+        toast({ title: "Contraseña actualizada" });
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
@@ -39,7 +39,7 @@ export default function Settings() {
       },
       onError: (error) => {
         const detalle = (error as { data?: { error?: string } }).data?.error;
-        toast({ title: "Error", description: detalle ?? "Verifica tu contraseña actual e intenta de nuevo.", variant: "destructive" });
+        toast({ title: "No se pudo cambiar la contraseña", description: detalle ?? "Verifica tu contraseña actual e intenta de nuevo.", variant: "destructive" });
       }
     });
   };
@@ -47,17 +47,17 @@ export default function Settings() {
   return (
     <AppLayout>
       <div className="max-w-md mx-auto space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">Ajustes</h1>
+        <h1 className="border-b-2 border-foreground pb-3 text-3xl font-bold">Ajustes</h1>
 
         {me?.mustChangePassword && (
-          <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="border border-abstencion bg-card px-4 py-3 text-sm text-abstencion">
             Por seguridad, antes de continuar debes cambiar tu contraseña inicial por una propia.
           </div>
         )}
 
         <Card>
           <CardHeader>
-            <CardTitle>Cambiar Contraseña</CardTitle>
+            <CardTitle>Cambiar contraseña</CardTitle>
             <CardDescription>Actualiza tu contraseña de acceso al sistema.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -93,7 +93,7 @@ export default function Settings() {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={changePassword.isPending || !currentPassword || !newPassword || !confirmPassword}>
-                Actualizar Contraseña
+                Actualizar contraseña
               </Button>
             </form>
           </CardContent>

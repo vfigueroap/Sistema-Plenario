@@ -9,32 +9,27 @@ import {
   type Topic,
   type AdminBallotInput,
 } from "@workspace/api-client-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ShapeMark } from "@/components/shape-mark";
 import { useToast } from "@/hooks/use-toast";
-import { canonicalGroup, groupStyle } from "@/lib/groups";
+import { ESTAMENTOS, ESTAMENTO_ORDER, estamentoOf } from "@/lib/groups";
 
 type VoteOption = "favor" | "contra" | "abstención";
 
-const OPTIONS: { value: VoteOption; label: string; active: string }[] = [
-  { value: "favor", label: "Favor", active: "bg-lime-600 text-white hover:bg-lime-600" },
-  { value: "contra", label: "Contra", active: "bg-red-600 text-white hover:bg-red-600" },
-  { value: "abstención", label: "Abstención", active: "bg-amber-500 text-white hover:bg-amber-500" },
+const OPTIONS: { value: VoteOption; label: string }[] = [
+  { value: "favor", label: "A favor" },
+  { value: "contra", label: "En contra" },
+  { value: "abstención", label: "Abstención" },
 ];
 
-const GROUP_RANK: Record<string, number> = {
-  "Consejeros FECh": 0,
-  CEE: 1,
-  COSEFECH: 2,
-};
-
-function groupRank(group: string | null): number {
-  return group && group in GROUP_RANK ? GROUP_RANK[group] : 99;
-}
+// Aquí se corrige un voto, no se emite uno: la opción vigente se marca en tinta.
+const ON = "border-foreground bg-foreground text-background not-disabled:hover:bg-foreground";
 
 const STATUS_RANK: Record<BallotMember["status"], number> = {
   present: 0,
@@ -46,19 +41,17 @@ function sortMembers(members: BallotMember[]): BallotMember[] {
   return [...members].sort((a, b) => {
     const sr = STATUS_RANK[a.status] - STATUS_RANK[b.status];
     if (sr !== 0) return sr;
-    const gr = groupRank(a.group) - groupRank(b.group);
+    const gr = ESTAMENTO_ORDER.indexOf(estamentoOf(a.group)) - ESTAMENTO_ORDER.indexOf(estamentoOf(b.group));
     if (gr !== 0) return gr;
     return a.displayName.localeCompare(b.displayName);
   });
 }
 
 export function EditVotesDialog({
-  sessionId,
   topics,
   open,
   onOpenChange,
 }: {
-  sessionId: number;
   topics: Topic[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -69,8 +62,8 @@ export function EditVotesDialog({
   const [search, setSearch] = useState("");
   const [pendingUserId, setPendingUserId] = useState<number | null>(null);
 
-  // Any votación can be edited per-member: mociones (favor/contra/abstención)
-  // and candidato votaciones (single or multiple selection).
+  // Se puede corregir cualquier votación: mociones (a favor, en contra, abstención)
+  // y candidaturas, únicas o múltiples.
   const editableTopics = topics ?? [];
   const [topicId, setTopicId] = useState<number | null>(null);
   const selectedTopicId = topicId ?? editableTopics[0]?.id ?? null;
@@ -84,7 +77,7 @@ export function EditVotesDialog({
   const candidates = selectedTopic?.candidates ?? [];
   const votesPerVoter = selectedTopic?.votesPerVoter ?? 1;
 
-  const { data, isLoading } = useGetTopicBallots(selectedTopicId ?? 0, {
+  const { data, isLoading, isError, refetch } = useGetTopicBallots(selectedTopicId ?? 0, {
     query: {
       enabled: open && !!selectedTopicId,
       queryKey: getGetTopicBallotsQueryKey(selectedTopicId ?? 0),
@@ -112,29 +105,30 @@ export function EditVotesDialog({
           queryClient.invalidateQueries({ queryKey: getGetTopicBallotsQueryKey(selectedTopicId) });
           queryClient.invalidateQueries({ queryKey: getGetTopicResultsQueryKey(selectedTopicId) });
         },
-        onError: () =>
-          toast({ title: "No se pudo actualizar el voto", variant: "destructive" }),
+        onError: (err) => {
+          const apiMessage = (err as { data?: { error?: string } } | null)?.data?.error;
+          toast({ title: "No se pudo actualizar el voto", description: apiMessage ?? "El voto anterior se mantiene. Intenta de nuevo.", variant: "destructive" });
+        },
         onSettled: () => setPendingUserId(null),
       },
     );
   };
 
-  // --- moción helpers ---
+  // Moción
   const currentOption = (m: BallotMember): VoteOption | null => {
     if (!m.voted || !m.voteLabel) return null;
     const v = m.voteLabel as VoteOption;
     return v === "favor" || v === "contra" || v === "abstención" ? v : null;
   };
 
-  // --- candidato helpers ---
-  // single: the one allocation's candidateId (null = abstención, undefined = sin voto)
+  // Candidatura única: candidateId de la asignación (null es abstención, undefined es sin voto).
   const singleSelection = (m: BallotMember): number | null | undefined => {
     if (!m.voted) return undefined;
     const alloc = (m.allocations ?? [])[0];
     if (!alloc) return undefined;
     return alloc.candidateId;
   };
-  // multiple: the set of chosen candidate ids (abstención rows have candidateId null)
+  // Candidatura múltiple: ids elegidos (las filas de abstención traen candidateId nulo).
   const multiSelected = (m: BallotMember): Set<number> => {
     const s = new Set<number>();
     for (const a of m.allocations ?? []) if (a.candidateId !== null) s.add(a.candidateId);
@@ -150,7 +144,7 @@ export function EditVotesDialog({
       next.delete(candidateId);
     } else {
       if (next.size >= votesPerVoter) {
-        toast({ title: `Puedes elegir hasta ${votesPerVoter} opción(es)`, variant: "destructive" });
+        toast({ title: `Se puede elegir hasta ${votesPerVoter} opción(es)`, variant: "destructive" });
         return;
       }
       next.add(candidateId);
@@ -161,36 +155,34 @@ export function EditVotesDialog({
   const clearVote = (m: BallotMember) =>
     submit(m, isCandidato ? { allocations: null } : { option: null });
 
+  const choice = (label: string, on: boolean, busy: boolean, onClick: () => void, key: string | number) => (
+    <Button
+      key={key}
+      size="sm"
+      variant="outline"
+      aria-pressed={on}
+      className={on ? ON : undefined}
+      disabled={busy}
+      onClick={onClick}
+    >
+      {label}
+    </Button>
+  );
+
   const renderControls = (m: BallotMember, busy: boolean) => {
+    const clear = (
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => clearVote(m)}>
+        Borrar voto<span className="sr-only"> de {m.displayName}</span>
+      </Button>
+    );
+    const none = <Badge variant="outline">Sin voto</Badge>;
+
     if (!isCandidato) {
       const cur = currentOption(m);
       return (
         <>
-          {OPTIONS.map((o) => (
-            <Button
-              key={o.value}
-              size="sm"
-              variant={cur === o.value ? "default" : "outline"}
-              className={`h-7 px-2 text-xs ${cur === o.value ? o.active : ""}`}
-              disabled={busy}
-              onClick={() => submit(m, { option: o.value })}
-            >
-              {o.label}
-            </Button>
-          ))}
-          {cur !== null ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs text-muted-foreground"
-              disabled={busy}
-              onClick={() => clearVote(m)}
-            >
-              Borrar
-            </Button>
-          ) : (
-            <Badge variant="outline" className="text-[10px] text-muted-foreground">Sin voto</Badge>
-          )}
+          {OPTIONS.map((o) => choice(o.label, cur === o.value, busy, () => submit(m, { option: o.value }), o.value))}
+          {cur !== null ? clear : none}
         </>
       );
     }
@@ -199,163 +191,104 @@ export function EditVotesDialog({
       const sel = multiSelected(m);
       return (
         <>
-          {candidates.map((c) => {
-            const on = sel.has(c.id);
-            return (
-              <Button
-                key={c.id}
-                size="sm"
-                variant={on ? "default" : "outline"}
-                className={`h-7 px-2 text-xs ${on ? "bg-sky-600 text-white hover:bg-sky-600" : ""}`}
-                disabled={busy}
-                onClick={() => toggleMulti(m, c.id)}
-              >
-                {c.name}
-              </Button>
-            );
-          })}
+          {candidates.map((c) => choice(c.name, sel.has(c.id), busy, () => toggleMulti(m, c.id), c.id))}
           {m.voted ? (
             <>
-              <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                {sel.size}/{votesPerVoter} · {votesPerVoter - sel.size} abst.
-              </Badge>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs text-muted-foreground"
-                disabled={busy}
-                onClick={() => clearVote(m)}
-              >
-                Borrar
-              </Button>
+              <Badge variant="outline">{sel.size} de {votesPerVoter} · {votesPerVoter - sel.size} como abstención</Badge>
+              {clear}
             </>
-          ) : (
-            <Badge variant="outline" className="text-[10px] text-muted-foreground">Sin voto</Badge>
-          )}
+          ) : none}
         </>
       );
     }
 
-    // candidato single
     const cur = singleSelection(m);
     return (
       <>
-        {candidates.map((c) => {
-          const on = cur === c.id;
-          return (
-            <Button
-              key={c.id}
-              size="sm"
-              variant={on ? "default" : "outline"}
-              className={`h-7 px-2 text-xs ${on ? "bg-sky-600 text-white hover:bg-sky-600" : ""}`}
-              disabled={busy}
-              onClick={() => setSingle(m, c.id)}
-            >
-              {c.name}
-            </Button>
-          );
-        })}
-        <Button
-          size="sm"
-          variant={cur === null ? "default" : "outline"}
-          className={`h-7 px-2 text-xs ${cur === null ? "bg-amber-500 text-white hover:bg-amber-500" : ""}`}
-          disabled={busy}
-          onClick={() => setSingle(m, null)}
-        >
-          Abstención
-        </Button>
-        {cur !== undefined ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 px-2 text-xs text-muted-foreground"
-            disabled={busy}
-            onClick={() => clearVote(m)}
-          >
-            Borrar
-          </Button>
-        ) : (
-          <Badge variant="outline" className="text-[10px] text-muted-foreground">Sin voto</Badge>
-        )}
+        {candidates.map((c) => choice(c.name, cur === c.id, busy, () => setSingle(m, c.id), c.id))}
+        {choice("Abstención", cur === null, busy, () => setSingle(m, null), "abst")}
+        {cur !== undefined ? clear : none}
       </>
     );
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl w-[95vw]">
+      <DialogContent className="w-[95vw] max-w-4xl">
         <DialogHeader>
           <DialogTitle>Editar votaciones</DialogTitle>
+          <DialogDescription>
+            {isCandidato && isMultiple
+              ? `Marca hasta ${votesPerVoter} opción(es) por miembre; el resto cuenta como abstención. El peso se toma del valor actual de la persona.`
+              : "Cambia o borra el voto de cada miembre. El peso se toma del valor actual de la persona."}
+          </DialogDescription>
         </DialogHeader>
 
         {editableTopics.length === 0 ? (
-          <div className="py-6 text-sm text-muted-foreground text-center">
-            No hay votaciones en esta sesión para editar.
-          </div>
+          <p className="py-6 text-center text-sm text-muted-foreground">Esta sesión todavía no tiene votaciones que corregir.</p>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row gap-2">
-              <Select
-                value={selectedTopicId ? String(selectedTopicId) : ""}
-                onValueChange={(v) => setTopicId(parseInt(v, 10))}
-              >
-                <SelectTrigger className="flex-1"><SelectValue placeholder="Elegir votación" /></SelectTrigger>
-                <SelectContent>
-                  {editableTopics.map((t) => (
-                    <SelectItem key={t.id} value={String(t.id)}>
-                      {t.title}
-                      {t.type === "candidato"
-                        ? t.candidateMode === "multiple"
-                          ? " · candidato (múltiple)"
-                          : " · candidato"
-                        : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Input
-                placeholder="Buscar por nombre o grupo…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="sm:w-56"
-              />
+            <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
+              <div className="space-y-1">
+                <Label htmlFor="ev-topic">Votación</Label>
+                <Select
+                  value={selectedTopicId ? String(selectedTopicId) : ""}
+                  onValueChange={(v) => setTopicId(parseInt(v, 10))}
+                >
+                  <SelectTrigger id="ev-topic"><SelectValue placeholder="Elegir votación" /></SelectTrigger>
+                  <SelectContent>
+                    {editableTopics.map((t) => (
+                      <SelectItem key={t.id} value={String(t.id)}>
+                        {t.title}
+                        {t.type === "candidato" ? (t.candidateMode === "multiple" ? " · candidatura múltiple" : " · candidatura") : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ev-search">Buscar por nombre o estamento</Label>
+                <Input id="ev-search" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              {isCandidato && isMultiple
-                ? `Marca hasta ${votesPerVoter} opción(es) por miembro; el resto cuenta como abstención. El peso se toma del valor actual del miembro.`
-                : "Cambia o borra el voto de cada miembro. El peso se toma del valor actual del miembro."}
-            </p>
-
             {isLoading ? (
-              <div className="py-6 flex justify-center"><Spinner /></div>
+              <div className="flex justify-center py-6"><Spinner aria-label="Cargando votos" /></div>
+            ) : isError ? (
+              <div role="alert" className="border p-4 text-sm">
+                <p className="font-medium">No se pudieron cargar los votos de esta votación.</p>
+                <Button size="sm" variant="outline" className="mt-3" onClick={() => refetch()}>Reintentar</Button>
+              </div>
             ) : (
-              <div className="rounded-lg border divide-y max-h-[55vh] overflow-y-auto">
+              <ul className="max-h-[55vh] divide-y overflow-y-auto border-y">
                 {filtered.map((m) => {
-                  const gs = groupStyle(canonicalGroup(m.group));
+                  const key = estamentoOf(m.group);
                   const busy = pendingUserId === m.userId && setMemberVote.isPending;
-                  const dimmed = m.status !== "present";
                   return (
-                    <div key={m.userId} className={`flex items-start gap-3 px-3 py-2 text-sm ${dimmed ? "bg-muted/30" : ""}`}>
-                      <span className={`mt-1 h-2.5 w-2.5 rounded-full shrink-0 ${gs.dot}`} />
-                      <div className="min-w-0 w-40 shrink-0">
-                        <div className="font-medium truncate">{m.displayName}</div>
-                        <div className="text-xs text-muted-foreground truncate">
-                          {gs.short} · peso {m.weight}
-                          {m.status === "checkedOut" && " · retirade"}
-                          {m.status === "absent" && " · ausente"}
+                    <li key={m.userId} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-start sm:gap-3">
+                      <div className="flex min-w-0 items-start gap-2 sm:w-48 sm:shrink-0">
+                        <ShapeMark estamento={key} filled={m.status === "present"} />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{m.displayName}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {ESTAMENTOS[key].short} · peso {m.weight}
+                            {m.status === "checkedOut" && " · retirade"}
+                            {m.status === "absent" && " · ausente"}
+                          </p>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1 flex-1 justify-end">
+                      <div className="flex flex-1 flex-wrap items-center gap-1 sm:justify-end">
                         {renderControls(m, busy)}
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
                 {filtered.length === 0 && (
-                  <div className="px-3 py-6 text-center text-sm text-muted-foreground">Sin miembres.</div>
+                  <li className="py-6 text-center text-sm text-muted-foreground">
+                    {search ? "Ningún miembre coincide con la búsqueda." : "No hay miembres en esta votación."}
+                  </li>
                 )}
-              </div>
+              </ul>
             )}
           </div>
         )}

@@ -88,13 +88,16 @@ export function useSessionLive(sessionId: number | undefined): { connected: bool
     };
     const onSpeaking = () =>
       invalidate([getListSpeakingTurnsQueryKey(sessionId)]);
-    const onSession = () =>
+    const onSession = () => {
       invalidate([
         getListSessionsQueryKey(),
         getGetSessionQueryKey(sessionId),
         getListTopicsQueryKey(sessionId),
         getListAgendaPointsQueryKey(sessionId),
       ]);
+      // Cerrar una moción o la sesión cambia lo que la boleta puede aceptar.
+      invalidateAllTopicViews();
+    };
     const onVotes = (payload: { topicId?: number }) => {
       if (typeof payload?.topicId === "number") {
         invalidate([

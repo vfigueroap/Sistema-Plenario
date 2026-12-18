@@ -1,5 +1,4 @@
 import type { AgendaPoint } from "@workspace/api-client-react";
-import { Clock } from "lucide-react";
 
 export function formatMinutes(min: number | null | undefined): string | null {
   if (min === null || min === undefined || min <= 0) return null;
@@ -10,43 +9,37 @@ export function formatMinutes(min: number | null | undefined): string | null {
   return `${m}m`;
 }
 
+/** Número de punto de la tabla: 01, 02, 03. */
+export function PointNumber({ index }: { index: number }) {
+  return <span className="mr-4 w-10 shrink-0 font-display text-[28px] font-bold leading-none tabular-nums">{String(index + 1).padStart(2, "0")}</span>;
+}
+
 export function SessionAgenda({ points }: { points: AgendaPoint[] }) {
   const sorted = [...points].sort((a, b) => a.position - b.position || a.id - b.id);
 
   if (sorted.length === 0) {
-    return (
-      <div className="text-sm text-muted-foreground">No hay puntos en la tabla todavía.</div>
-    );
+    return <p className="text-sm text-muted-foreground">La Mesa todavía no publica puntos para la tabla.</p>;
   }
 
-  const totalMinutes = sorted.reduce((sum, p) => sum + (p.estimatedMinutes ?? 0), 0);
-  const totalLabel = formatMinutes(totalMinutes);
+  const totalLabel = formatMinutes(sorted.reduce((sum, p) => sum + (p.estimatedMinutes ?? 0), 0));
 
   return (
-    <div className="space-y-2">
-      <ol className="space-y-2">
-        {sorted.map((p, i) => {
-          const t = formatMinutes(p.estimatedMinutes);
-          return (
-            <li key={p.id} className="flex items-start gap-3 rounded-md border bg-card p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                {i + 1}
-              </span>
-              <span className="flex-1 font-medium leading-tight">{p.title}</span>
-              {t && (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-                  <Clock className="h-3.5 w-3.5" />
-                  {t}
-                </span>
-              )}
-            </li>
-          );
-        })}
+    <div>
+      <ol className="divide-y border-y">
+        {sorted.map((p, i) => (
+          <li key={p.id} className="flex items-center py-3">
+            <PointNumber index={i} />
+            <span className="min-w-0 flex-1 text-lg leading-tight">{p.title}</span>
+            <span className="ml-3 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+              {formatMinutes(p.estimatedMinutes) ?? "Sin duración"}
+            </span>
+          </li>
+        ))}
       </ol>
       {totalLabel && (
-        <div className="flex justify-end text-xs text-muted-foreground">
-          Tiempo estimado total: <span className="ml-1 font-medium text-foreground">{totalLabel}</span>
-        </div>
+        <p className="mt-2 text-right text-sm text-muted-foreground">
+          Tiempo estimado total: <span className="font-medium tabular-nums text-foreground">{totalLabel}</span>
+        </p>
       )}
     </div>
   );

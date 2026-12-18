@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Spinner } from "@/components/ui/spinner";
+import { ShapeMark } from "@/components/shape-mark";
+import { estamentoOf } from "@/lib/groups";
 import { GROUP_ORDER } from "@/lib/groups";
 import { CAMPUS_OPCIONES } from "@/lib/campus";
 
@@ -42,7 +43,7 @@ function CampusSelect({ id, value, onChange }: { id: string; value: string; onCh
   );
 }
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { RefreshCw, UserPlus, Trash2, Pencil, Ban, CheckCircle2, ArrowUpDown, Search } from "lucide-react";
+import { UserPlus, Trash2, Pencil, Ban, CheckCircle2 } from "lucide-react";
 
 import { RegularSpeakersDialog } from "@/components/regular-speakers-dialog";
 
@@ -133,7 +134,7 @@ function AddMemberDialog() {
             <Label htmlFor="nm-password">Contraseña</Label>
             <PasswordInput id="nm-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="nm-group">Grupo</Label>
               <Select value={group} onValueChange={setGroup}>
@@ -153,7 +154,7 @@ function AddMemberDialog() {
             </div>
           </div>
           <CampusSelect id="nm-campus" value={campus} onChange={setCampus} />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="nm-weight">Ponderación</Label>
               {group === "Consejeros FECh" ? (
@@ -230,7 +231,7 @@ function EditMemberDialog({ member }: { member: Member }) {
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" aria-label={"Editar a " + member.displayName}>
           <Pencil className="h-4 w-4" />
         </Button>
       </DialogTrigger>
@@ -247,7 +248,7 @@ function EditMemberDialog({ member }: { member: Member }) {
             <Label htmlFor="em-username">Nombre de usuario</Label>
             <Input id="em-username" value={username} onChange={(e) => setUsername(e.target.value)} required />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="em-group">Grupo</Label>
               <Select value={group} onValueChange={setGroup}>
@@ -276,7 +277,7 @@ function EditMemberDialog({ member }: { member: Member }) {
   );
 }
 
-function EditableWeight({ memberId, initialWeight, field }: { memberId: number, initialWeight: number, field: "votingWeight" | "votingWeightAlt" }) {
+function EditableWeight({ memberId, name, initialWeight, field }: { memberId: number, name: string, initialWeight: number, field: "votingWeight" | "votingWeightAlt" }) {
   const [isEditing, setIsEditing] = useState(false);
   const [weight, setWeight] = useState(initialWeight.toString());
   const updateMember = useUpdateMember();
@@ -284,6 +285,7 @@ function EditableWeight({ memberId, initialWeight, field }: { memberId: number, 
   const { toast } = useToast();
 
   const handleSave = () => {
+    if (updateMember.isPending) return;
     const parsed = parseFloat(weight);
     if (isNaN(parsed)) {
       setWeight(initialWeight.toString());
@@ -311,26 +313,32 @@ function EditableWeight({ memberId, initialWeight, field }: { memberId: number, 
 
   if (isEditing) {
     return (
+      <label className="flex flex-col items-end gap-1 text-xs">
+        {field === "votingWeight" ? "Ponderación" : "Ponderación alternativa"}
       <Input
         type="number"
         step="0.01"
+        aria-label={(field === "votingWeight" ? "Ponderación" : "Ponderación alternativa") + " de " + name}
         value={weight}
         onChange={(e) => setWeight(e.target.value)}
         onBlur={handleSave}
-        onKeyDown={(e) => e.key === "Enter" && handleSave()}
-        className="w-24 h-8"
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+        className="w-28 min-h-11"
         autoFocus
       />
+      </label>
     );
   }
 
   return (
-    <div
-      className="cursor-pointer hover:bg-gray-100 px-2 py-1 rounded select-none inline-block min-w-16 text-right"
+    <button
+      type="button"
+      aria-label={(field === "votingWeight" ? "Editar ponderación" : "Editar ponderación alternativa") + " de " + name + " (" + initialWeight + ")"}
+      className="min-h-11 min-w-16 cursor-pointer px-2 text-right tabular-nums hover:bg-muted"
       onClick={() => { setWeight(initialWeight.toString()); setIsEditing(true); }}
     >
       {initialWeight}
-    </div>
+    </button>
   );
 }
 
@@ -358,8 +366,7 @@ function ToggleActiveDialog({ member }: { member: Member }) {
         <Button
           variant="outline"
           size="sm"
-          className={deactivating ? "text-amber-600 hover:text-amber-700" : "text-lime-600 hover:text-lime-700"}
-          title={deactivating ? "Inhabilitar cuenta" : "Habilitar cuenta"}
+          aria-label={deactivating ? "Inhabilitar cuenta" : "Habilitar cuenta"}
         >
           {deactivating ? <Ban className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
         </Button>
@@ -378,7 +385,6 @@ function ToggleActiveDialog({ member }: { member: Member }) {
           <AlertDialogAction
             onClick={(e) => { e.preventDefault(); handleToggle(); }}
             disabled={updateMember.isPending}
-            className={deactivating ? "bg-amber-600 text-white hover:bg-amber-700" : "bg-lime-600 text-white hover:bg-lime-700"}
           >
             {deactivating ? "Inhabilitar" : "Habilitar"}
           </AlertDialogAction>
@@ -461,8 +467,8 @@ function ResetPasswordDialog({ memberId, memberName }: { memberId: number, membe
         {aplicada ? (
           <div className="space-y-4 pt-4">
             <p className="text-sm">Clave aplicada. Entrégasela a {memberName}; <strong>no se podrá volver a ver</strong>.</p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 select-all rounded border bg-muted px-3 py-2 font-mono text-lg tracking-wider">{aplicada}</code>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 select-all break-all border border-border bg-muted px-3 py-2 font-mono text-lg">{aplicada}</code>
               <Button type="button" variant="outline" onClick={() => copiar(aplicada)}>Copiar</Button>
             </div>
             <Button type="button" onClick={() => cerrar(false)}>Listo</Button>
@@ -470,7 +476,7 @@ function ResetPasswordDialog({ memberId, memberName }: { memberId: number, membe
         ) : (
           <form onSubmit={handleReset} className="space-y-4 pt-4">
             <Label htmlFor={`reset-password-${memberId}`}>Nueva contraseña</Label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <PasswordInput
                 id={`reset-password-${memberId}`}
                 visible={mostrar}
@@ -513,7 +519,7 @@ function DeleteMemberDialog({ memberId, memberName }: { memberId: number, member
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+        <Button variant="outline" size="sm" aria-label={"Eliminar a " + memberName} className="text-primary">
           <Trash2 className="h-4 w-4" />
         </Button>
       </AlertDialogTrigger>
@@ -529,7 +535,6 @@ function DeleteMemberDialog({ memberId, memberName }: { memberId: number, member
           <AlertDialogAction
             onClick={(e) => { e.preventDefault(); handleDelete(); }}
             disabled={deleteMember.isPending}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             Eliminar
           </AlertDialogAction>
@@ -541,7 +546,7 @@ function DeleteMemberDialog({ memberId, memberName }: { memberId: number, member
 
 function AttendanceHistoryDialog({ memberId, memberName }: { memberId: number, memberName: string }) {
   const [open, setOpen] = useState(false);
-  const { data, isLoading } = useGetMemberAttendance(memberId, { query: { enabled: open, queryKey: getGetMemberAttendanceQueryKey(memberId) } });
+  const { data, isLoading, isError, refetch } = useGetMemberAttendance(memberId, { query: { enabled: open, queryKey: getGetMemberAttendanceQueryKey(memberId) } });
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -554,7 +559,12 @@ function AttendanceHistoryDialog({ memberId, memberName }: { memberId: number, m
         </DialogHeader>
         <div className="pt-2 max-h-96 overflow-y-auto">
           {isLoading ? (
-            <div className="p-8 flex justify-center"><Spinner /></div>
+            <p role="status">Cargando asistencias…</p>
+          ) : isError ? (
+            <div role="alert" className="space-y-3">
+              <p>No se pudieron cargar las asistencias.</p>
+              <Button variant="outline" onClick={() => void refetch()}>Reintentar</Button>
+            </div>
           ) : data && data.length > 0 ? (
             <Table>
               <TableHeader>
@@ -568,7 +578,7 @@ function AttendanceHistoryDialog({ memberId, memberName }: { memberId: number, m
                 {data.map((a, i) => (
                   <TableRow key={i}>
                     <TableCell className="font-medium">{a.sessionTitle}</TableCell>
-                    <TableCell className="text-muted-foreground">{a.location || "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{a.location || "Lugar sin registrar"}</TableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap">{new Date(a.timestamp).toLocaleString()}</TableCell>
                   </TableRow>
                 ))}
@@ -585,7 +595,7 @@ function AttendanceHistoryDialog({ memberId, memberName }: { memberId: number, m
 
 function UnidadesManager() {
   const [name, setName] = useState("");
-  const { data: unidades, isLoading } = useListUnidadesAcademicas({
+  const { data: unidades, isLoading, isError, refetch } = useListUnidadesAcademicas({
     query: { queryKey: getListUnidadesAcademicasQueryKey() },
   });
   const createUnidad = useCreateUnidadAcademica();
@@ -632,26 +642,32 @@ function UnidadesManager() {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border p-4 space-y-3">
+    <div className="space-y-3">
       <div>
-        <h2 className="text-lg font-semibold text-gray-900">Unidades Académicas</h2>
         <p className="text-sm text-muted-foreground">
           Catálogo usado para las palabras colectivas de consejeres.
         </p>
       </div>
-      <form onSubmit={handleAdd} className="flex gap-2">
+      <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
+        <label className="min-w-0 text-sm font-medium">
+          Nombre de la unidad académica
         <Input
-          placeholder="Nombre de la unidad académica"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="max-w-sm"
+          className="mt-1 max-w-sm"
         />
+        </label>
         <Button type="submit" disabled={createUnidad.isPending || !name.trim()}>
           <UserPlus className="h-4 w-4 mr-2" /> Agregar
         </Button>
       </form>
       {isLoading ? (
-        <div className="py-4 flex justify-center"><Spinner /></div>
+        <p role="status">Cargando unidades académicas…</p>
+      ) : isError ? (
+        <div role="alert" className="space-y-3">
+          <p>No se pudieron cargar las unidades académicas.</p>
+          <Button variant="outline" onClick={() => void refetch()}>Reintentar</Button>
+        </div>
       ) : (unidades?.length ?? 0) === 0 ? (
         <div className="text-sm text-muted-foreground">Sin unidades académicas.</div>
       ) : (
@@ -662,7 +678,8 @@ function UnidadesManager() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-5 w-5 text-red-600 hover:text-red-700"
+                aria-label={"Eliminar unidad " + u.name}
+                className="min-h-11 min-w-11 text-primary"
                 disabled={deleteUnidad.isPending}
                 onClick={() => handleDelete(u.id, u.name)}
               >
@@ -679,7 +696,7 @@ function UnidadesManager() {
 type SortKey = "displayName" | "username" | "group";
 
 export default function AdminMembers() {
-  const { data: members, isLoading, isFetching, refetch } = useListMembers({
+  const { data: members, isLoading, isError, refetch } = useListMembers({
     query: { refetchInterval: liveQueryInterval, queryKey: getListMembersQueryKey() },
   });
   const [sortKey, setSortKey] = useState<SortKey>("displayName");
@@ -706,39 +723,37 @@ export default function AdminMembers() {
 
   return (
     <AppLayout>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-gray-800 pb-4">
+      <div className="space-y-8">
+        <h1 className="border-b-2 border-foreground pb-3 text-3xl font-bold">Integrantes del pleno</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Integrantes del pleno</h1>
             <p className="text-sm text-muted-foreground">
-              {members?.filter((m) => m.active).length ?? 0} activos de {members?.length ?? 0}.
+              {members && members.filter((m) => m.active).length + " activos de " + members.length + ". "}
               Las altas y bajas no afectan sesiones ya creadas.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="rounded-none" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
-              Actualizar
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
             <RegularSpeakersDialog />
             <AddMemberDialog />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[240px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1 basis-56">
+            <Label htmlFor="member-search">Buscar integrantes</Label>
             <Input
+              id="member-search"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por nombre, usuario, facultad o grupo…"
-              className="rounded-none pl-9"
+              className="mt-1"
             />
           </div>
-          <div className="flex items-center gap-1">
-            <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+          <div>
+            <Label htmlFor="member-sort">Ordenar por</Label>
             <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-              <SelectTrigger className="h-10 w-36 rounded-none" aria-label="Ordenar por">
+              <SelectTrigger id="member-sort" className="mt-1 min-h-11 w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -755,10 +770,15 @@ export default function AdminMembers() {
           )}
         </div>
 
-        <div className="bg-white border overflow-hidden">
+        <div className="border-y border-border">
           {isLoading ? (
-            <div className="p-8 flex justify-center"><Spinner /></div>
-          ) : (
+            <p role="status" className="py-3">Cargando integrantes…</p>
+          ) : isError && !members ? (
+            <div role="alert" className="space-y-3 py-3">
+              <p>No se pudo cargar la nómina de integrantes.</p>
+              <Button variant="outline" onClick={() => void refetch()}>Reintentar</Button>
+            </div>
+          ) : sortedMembers.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -774,40 +794,40 @@ export default function AdminMembers() {
               </TableHeader>
               <TableBody>
                 {sortedMembers.map((member) => (
-                  <TableRow key={member.id} className={member.rol !== "admin" && !member.active ? "opacity-60" : ""}>
+                  <TableRow key={member.id}>
                     <TableCell className="font-medium">{member.displayName}</TableCell>
                     <TableCell>{member.username}</TableCell>
                     <TableCell>
                       {member.faculty && <Badge variant="outline" className="mr-1">{member.faculty}</Badge>}
-                      {member.group && <Badge variant="secondary" className="mr-1">{member.group}</Badge>}
-                      {member.campus && <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-700">Campus {member.campus}</Badge>}
+                      {member.group && <Badge variant="secondary" className="mr-1 gap-1"><ShapeMark estamento={estamentoOf(member.group)} />{member.group}</Badge>}
+                      {member.campus && <Badge variant="outline">Campus {member.campus}</Badge>}
                     </TableCell>
                     <TableCell>
                       <Badge variant={member.rol === "admin" ? "default" : "secondary"}>
-                        {member.rol === "admin" ? "admin" : "miembre"}
+                        {member.rol === "admin" ? "Admin" : "Miembre"}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       {member.rol === "admin" ? (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground">No aplica</span>
                       ) : member.active ? (
-                        <Badge variant="outline" className="bg-lime-50 text-lime-700 border-lime-200">Habilitada</Badge>
+                        <Badge variant="outline">Habilitada</Badge>
                       ) : (
-                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">Inhabilitada</Badge>
+                        <Badge variant="outline">Inhabilitada</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {member.rol === "admin" ? "-" : member.group === "Consejeros FECh" ? (
+                      {member.rol === "admin" ? "No aplica" : member.group === "Consejeros FECh" ? (
                         <span className="tabular-nums" title="Automática: 45 puntos repartidos en partes iguales entre las consejerías activas">
                           {member.votingWeight.toFixed(4)}
                         </span>
                       ) : (
-                        <EditableWeight memberId={member.id} initialWeight={member.votingWeight} field="votingWeight" />
+                        <EditableWeight memberId={member.id} name={member.displayName} initialWeight={member.votingWeight} field="votingWeight" />
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {member.rol === "admin" ? "-" : (
-                        <EditableWeight memberId={member.id} initialWeight={member.votingWeightAlt} field="votingWeightAlt" />
+                      {member.rol === "admin" ? "No aplica" : (
+                        <EditableWeight memberId={member.id} name={member.displayName} initialWeight={member.votingWeightAlt} field="votingWeightAlt" />
                       )}
                     </TableCell>
                     <TableCell className="text-right">
@@ -825,19 +845,18 @@ export default function AdminMembers() {
                 ))}
               </TableBody>
             </Table>
-          )}
-          {!isLoading && sortedMembers.length === 0 && (
-            <div className="p-8 text-center text-sm text-muted-foreground">
-              Nadie coincide con «{search}».
-            </div>
+          ) : (
+            <p className="py-3 text-sm text-muted-foreground">
+              {search ? "No hay coincidencias. Prueba con otra búsqueda." : "No hay integrantes. Usa «Agregar miembre» para crear una cuenta."}
+            </p>
           )}
         </div>
 
         {/* Catálogo de unidades: mantenimiento ocasional. Antes estaba sobre la
             nómina, ocupando espacio permanente en la pantalla que más se usa. */}
         <details className="border">
-          <summary className="cursor-pointer select-none bg-muted/40 px-4 py-2.5 text-sm font-semibold hover:bg-muted/60">
-            Unidades académicas
+          <summary className="min-h-11 cursor-pointer px-3 py-3 hover:bg-muted">
+            <h2 className="inline text-xl font-bold">Unidades académicas</h2>
           </summary>
           <div className="border-t p-4">
             <UnidadesManager />

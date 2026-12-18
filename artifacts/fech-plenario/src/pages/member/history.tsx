@@ -1,9 +1,10 @@
 import { useGetMyVotes, useGetMyAttendance, useGetMyHistory } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { ShapeMark } from "@/components/shape-mark";
+import { estamentoOf } from "@/lib/groups";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ResultsBar, CandidateResultsBar, MyVoteBadge } from "@/components/results-bar";
@@ -18,15 +19,18 @@ const hhmm = (s: number) => {
 };
 
 function HistoricoTab() {
-  const { data: history, isLoading } = useGetMyHistory();
+  const { data: history, isLoading, isError, refetch } = useGetMyHistory();
 
   if (isLoading) {
-    return <div className="p-12 flex justify-center"><Spinner /></div>;
+    return <p role="status" className="py-3">Cargando historial…</p>;
+  }
+  if (isError) {
+    return <HistoryError message="No se pudo cargar tu historial de sesiones." retry={() => void refetch()} />;
   }
   if (!history || history.length === 0) {
     return (
-      <div className="p-12 text-center text-muted-foreground bg-white rounded-lg border">
-        Aún no hay sesiones registradas.
+      <div className="py-3 text-muted-foreground">
+        Aún no hay sesiones registradas. Aquí aparecerán los registros de tus sesiones.
       </div>
     );
   }
@@ -39,78 +43,72 @@ function HistoricoTab() {
   const horasPleno = history.reduce((n, s) => n + (s.officialMinutes ?? 0), 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       {misTurnos > 0 && (
-        <div className="grid grid-cols-2 border-l border-t sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 border-y border-border py-3 sm:grid-cols-4">
           {[
-            { v: mmss(misSegundos), l: "Mi tiempo de palabra", icon: Mic, c: "text-orange-700" },
-            { v: misTurnos, l: "Intervenciones", icon: Mic, c: "text-violet-700" },
-            { v: `${sesionesHablando} de ${asistidas}`, l: "Sesiones en que hablé", icon: CheckCircle2, c: "text-emerald-700" },
-            { v: horasPleno > 0 ? hhmm(horasPleno * 60) : "—", l: "Horas de pleno", icon: Hourglass, c: "text-blue-700" },
-          ].map((x) => {
-            const Icon = x.icon;
-            return (
-              <div key={x.l} className="border-b border-r bg-white p-3">
-                <Icon className={`mb-1.5 h-4 w-4 ${x.c}`} />
-                <div className={`text-lg font-bold tabular-nums ${x.c}`}>{x.v}</div>
-                <div className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">{x.l}</div>
-              </div>
-            );
-          })}
-        </div>
+            { v: mmss(misSegundos), l: "Mi tiempo de palabra" },
+            { v: misTurnos, l: "Intervenciones" },
+            { v: `${sesionesHablando} de ${asistidas}`, l: "Sesiones en que hablé" },
+            { v: horasPleno > 0 ? hhmm(horasPleno * 60) : "Sin registro", l: "Horas de pleno" },
+          ].map((x) => (
+            <div key={x.l}>
+              <dt className="text-sm text-muted-foreground">{x.l}</dt>
+              <dd className="font-display text-xl font-bold tabular-nums">{x.v}</dd>
+            </div>
+          ))}
+        </dl>
       )}
 
-    <Accordion type="multiple" className="space-y-3">
+    <Accordion type="multiple">
       {history.map((s) => (
-        <AccordionItem key={s.sessionId} value={String(s.sessionId)} className="border rounded-lg bg-white px-4">
-          <AccordionTrigger className="hover:no-underline">
-            <div className="flex flex-1 items-center justify-between gap-3 pr-3 text-left">
+        <AccordionItem key={s.sessionId} value={String(s.sessionId)}>
+          <AccordionTrigger className="min-h-11 hover:no-underline">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 pr-3 text-left">
               <div>
-                <div className="font-semibold text-gray-900">{s.title}</div>
+                <div className="break-words text-lg font-semibold">{s.title}</div>
                 <div className="flex flex-wrap gap-3 text-xs text-muted-foreground mt-1">
                   {s.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{s.location}</span>}
                   {s.scheduledAt && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{new Date(s.scheduledAt).toLocaleString()}</span>}
-                  <span>{s.topics.length} moción(es)</span>
+                  <span>{s.topics.length} {s.topics.length === 1 ? "moción" : "mociones"}</span>
                   {s.officialMinutes != null && (
                     <span className="flex items-center gap-1"><Hourglass className="w-3 h-3" />{hhmm(s.officialMinutes * 60)}</span>
                   )}
                   {(s.myTurns ?? 0) > 0 && (
-                    <span className="flex items-center gap-1 font-semibold text-orange-700">
+                    <span className="flex items-center gap-1 font-semibold">
                       <Mic className="w-3 h-3" />Hablaste {mmss(s.mySeconds ?? 0)}
                     </span>
                   )}
                 </div>
               </div>
               {s.attended ? (
-                <Badge variant="outline" className="bg-lime-50 text-lime-700 border-lime-200 shrink-0">
+                <Badge variant="outline">
                   <CheckCircle2 className="w-3 h-3 mr-1" /> Asististe
                 </Badge>
               ) : s.justified ? (
-                <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 shrink-0">
-                  <XCircle className="w-3 h-3 mr-1" /> Inasistencia Justificada
+                <Badge variant="outline">
+                  <XCircle className="w-3 h-3 mr-1" /> Inasistencia justificada
                 </Badge>
               ) : (
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 shrink-0">
+                <Badge variant="outline">
                   <XCircle className="w-3 h-3 mr-1" /> Ausente
                 </Badge>
               )}
             </div>
           </AccordionTrigger>
           <AccordionContent>
-            <div className="space-y-4 pb-2">
+            <div className="space-y-8 pb-3">
               <SessionResources meetingLink={s.meetingLink} actaObjectPath={s.actaObjectPath} actaFileName={s.actaFileName} />
 
               {/* Quiénes tomaron la palabra en esta sesión. Es el registro
                   público de la deliberación, no solo del voto. */}
               {(s.speakers?.length ?? 0) > 0 && (
                 <div>
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-700">
-                    <Mic className="h-3.5 w-3.5" /> Uso de la palabra ({s.speakers!.length})
-                  </div>
-                  <div className="overflow-x-auto rounded-lg border">
+                  <h4 className="mb-3 text-xl font-bold">Uso de la palabra ({s.speakers!.length})</h4>
+                  <div className="overflow-x-auto border-y border-border" tabIndex={0} role="region" aria-label="Uso de la palabra">
                     <table className="w-full min-w-[380px] text-sm">
                       <thead>
-                        <tr className="border-b bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <tr className="border-b border-border text-xs text-muted-foreground">
                           <th className="px-3 py-2 text-left font-bold">Interviniente</th>
                           <th className="w-24 px-3 py-2 text-right font-bold">Tiempo</th>
                           <th className="w-20 px-3 py-2 text-right font-bold">Turnos</th>
@@ -119,11 +117,11 @@ function HistoricoTab() {
                       <tbody>
                         {s.speakers!.map((sp, i) => (
                           <tr key={i} className="border-b last:border-b-0">
-                            <td className="px-3 py-1.5">
-                              <span className="font-medium">{sp.name}</span>
+                            <td className="px-3 py-3">
+                              <span className="inline-flex items-center gap-2 font-medium"><ShapeMark estamento={estamentoOf(sp.group)} />{sp.name}</span>
                               {sp.collective && (
-                                <span className="ml-2 rounded border border-teal-300 bg-teal-50 px-1.5 text-[10px] font-bold text-teal-700">
-                                  COLECTIVA
+                                <span className="ml-2 text-xs font-semibold">
+                                  Colectiva
                                 </span>
                               )}
                               {sp.group && <span className="ml-2 text-xs text-muted-foreground">{sp.group}</span>}
@@ -142,37 +140,37 @@ function HistoricoTab() {
                 <div className="text-sm text-muted-foreground py-2">Esta sesión no tuvo mociones.</div>
               ) : (
                 s.topics.map((t) => (
-                  <Card key={t.topicId} className="p-4 border-primary/10">
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div>
-                        <div className="font-medium">{t.title}</div>
-                        <div className="flex gap-2 items-center mt-1">
-                          <Badge variant={t.status === "abierto" ? "default" : "secondary"} className="text-[10px]">
-                            {t.status === "abierto" ? "ABIERTA" : "CERRADA"}
+                  <section key={t.topicId} className="border-t border-border py-3">
+                    <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h4 className="break-words text-xl font-bold">{t.title}</h4>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <Badge variant="outline">
+                            {t.status === "abierto" ? "Abierta" : "Cerrada"}
                           </Badge>
                           {t.approved !== null && (
-                            <Badge variant="outline" className={t.approved ? "bg-lime-50 text-lime-700 border-lime-200 text-[10px]" : "bg-red-50 text-red-700 border-red-200 text-[10px]"}>
-                              {t.approved ? "APROBADO" : "RECHAZADO"}
+                            <Badge variant="outline">
+                              {t.approved ? "Aprobada" : "Rechazada"}
                             </Badge>
                           )}
                           {t.type === "mocion" && t.status === "cerrado" && t.approved === null && (
-                            <Badge variant="outline" className="text-[10px]">POR VERIFICAR</Badge>
+                            <Badge variant="outline">Por verificar</Badge>
                           )}
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-[10px] text-muted-foreground uppercase">Mi voto</div>
+                        <div className="text-xs text-muted-foreground">Mi voto</div>
                         <div className="mt-1"><MyVoteBadge myVote={t.myVote} attended={s.attended} /></div>
                       </div>
                     </div>
                     {/* Qué se sometió a votación: sin el detalle, el histórico
                         deja solo el título y se pierde el contenido de la moción. */}
                     {t.detail && (
-                      <div className="mb-3 rounded-r-lg border-l-[3px] border-primary/60 bg-muted/40 px-3 py-2">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-primary mb-1">
+                      <div className="mb-3 border-t border-border pt-3">
+                        <div className="mb-1 text-sm font-semibold">
                           Detalle de la moción
                         </div>
-                        <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">{t.detail}</p>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{t.detail}</p>
                       </div>
                     )}
                     {t.type === "candidato" ? (
@@ -180,7 +178,7 @@ function HistoricoTab() {
                     ) : (
                       <ResultsBar percentages={t.percentages} />
                     )}
-                  </Card>
+                  </section>
                 ))
               )}
             </div>
@@ -192,19 +190,25 @@ function HistoricoTab() {
   );
 }
 
+function HistoryError({ message, retry }: { message: string; retry: () => void }) {
+  return <div role="alert" className="space-y-3 py-3"><p>{message}</p><Button variant="outline" onClick={retry}>Reintentar</Button></div>;
+}
+
 export default function MemberHistory() {
-  const { data: votes, isLoading } = useGetMyVotes();
-  const { data: attendance, isLoading: attendanceLoading } = useGetMyAttendance();
+  const votesQuery = useGetMyVotes();
+  const attendanceQuery = useGetMyAttendance();
+  const { data: votes } = votesQuery;
+  const { data: attendance } = attendanceQuery;
 
   return (
     <AppLayout>
-      <div className="max-w-4xl mx-auto space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">Mi Historial</h1>
+      <div className="mx-auto max-w-4xl space-y-8">
+        <h1 className="border-b-2 border-foreground pb-3 text-3xl font-bold">Mi historial</h1>
 
         <Tabs defaultValue="historico">
-          <TabsList>
+          <TabsList aria-label="Mi historial" className="flex-wrap">
             <TabsTrigger value="historico">Histórico</TabsTrigger>
-            <TabsTrigger value="votes">Mis Votos</TabsTrigger>
+            <TabsTrigger value="votes">Mis votos</TabsTrigger>
             <TabsTrigger value="attendance">Asistencias</TabsTrigger>
           </TabsList>
 
@@ -213,9 +217,11 @@ export default function MemberHistory() {
           </TabsContent>
 
           <TabsContent value="votes">
-            <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
-              {isLoading ? (
-                <div className="p-12 flex justify-center"><Spinner /></div>
+            <div className="border-y border-border">
+              {votesQuery.isLoading ? (
+                <p role="status" className="py-3">Cargando votos…</p>
+              ) : votesQuery.isError ? (
+                <HistoryError message="No se pudieron cargar tus votos." retry={() => void votesQuery.refetch()} />
               ) : votes && votes.length > 0 ? (
                 <Table>
                   <TableHeader>
@@ -224,7 +230,7 @@ export default function MemberHistory() {
                       <TableHead>Sesión</TableHead>
                       <TableHead>Tema</TableHead>
                       <TableHead>Ponderación</TableHead>
-                      <TableHead>Mi Voto</TableHead>
+                      <TableHead>Mi voto</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -235,33 +241,26 @@ export default function MemberHistory() {
                         <TableCell className="font-medium">{vote.topicTitle}</TableCell>
                         <TableCell>{vote.weightAtVote}</TableCell>
                         <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={
-                              vote.option === "favor" ? "bg-lime-50 text-lime-700 border-lime-200" :
-                              vote.option === "contra" ? "bg-red-50 text-red-700 border-red-200" :
-                              "bg-yellow-50 text-yellow-700 border-yellow-200"
-                            }
-                          >
-                            {vote.option.toUpperCase()}
-                          </Badge>
+                          <MyVoteBadge myVote={vote.option} attended />
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               ) : (
-                <div className="p-12 text-center text-muted-foreground">
-                  Aún no has emitido ningún voto.
+                <div className="py-3 text-muted-foreground">
+                  Aún no has emitido ningún voto. Aquí podrás consultar los votos que emitas.
                 </div>
               )}
             </div>
           </TabsContent>
 
           <TabsContent value="attendance">
-            <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
-              {attendanceLoading ? (
-                <div className="p-12 flex justify-center"><Spinner /></div>
+            <div className="border-y border-border">
+              {attendanceQuery.isLoading ? (
+                <p role="status" className="py-3">Cargando asistencias…</p>
+              ) : attendanceQuery.isError ? (
+                <HistoryError message="No se pudieron cargar tus asistencias." retry={() => void attendanceQuery.refetch()} />
               ) : attendance && attendance.length > 0 ? (
                 <Table>
                   <TableHeader>
@@ -277,15 +276,15 @@ export default function MemberHistory() {
                       <TableRow key={i}>
                         <TableCell className="whitespace-nowrap">{new Date(a.timestamp).toLocaleDateString()} {new Date(a.timestamp).toLocaleTimeString()}</TableCell>
                         <TableCell className="font-medium">{a.sessionTitle}</TableCell>
-                        <TableCell className="text-muted-foreground">{a.location || "—"}</TableCell>
-                        <TableCell className="text-muted-foreground whitespace-nowrap">{a.scheduledAt ? new Date(a.scheduledAt).toLocaleString() : "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{a.location || "Lugar sin registrar"}</TableCell>
+                        <TableCell className="text-muted-foreground whitespace-nowrap">{a.scheduledAt ? new Date(a.scheduledAt).toLocaleString("es-CL") : "Sin hora programada"}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               ) : (
-                <div className="p-12 text-center text-muted-foreground">
-                  Aún no tienes asistencias registradas.
+                <div className="py-3 text-muted-foreground">
+                  Aún no tienes asistencias registradas. Aquí aparecerán cuando marques asistencia en una sesión.
                 </div>
               )}
             </div>

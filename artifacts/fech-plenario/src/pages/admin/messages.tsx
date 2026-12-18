@@ -17,23 +17,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { GROUP_ORDER } from "@/lib/groups";
+import { GROUP_ORDER, estamentoOf } from "@/lib/groups";
+import { ShapeMark } from "@/components/shape-mark";
 import {
-  Mail, Send, Plus, X, CheckCircle2, XCircle, Clock, Users, Scale, AlertTriangle, Search, MapPin, Wifi,
+  Send, Plus, X, CheckCircle2, XCircle, Clock, Users, Scale, AlertTriangle, MapPin, Wifi,
 } from "lucide-react";
 
 const TIPOS = [
   { value: "citacion", label: "Citación", desc: "Cita al pleno y pide responder si asistirá" },
   { value: "informativo", label: "Informativo", desc: "Aviso que no espera respuesta" },
 ] as const;
-
-const ETIQUETA_TIPO: Record<string, { label: string; clase: string }> = {
-  citacion: { label: "CITACIÓN", clase: "bg-violet-700" },
-  informativo: { label: "INFORMATIVO", clase: "bg-gray-500" },
-};
 
 
 // Los errores del servidor traen la causa en el mensaje (incluye el código
@@ -45,9 +40,9 @@ function detalleError(err: unknown): string {
 }
 
 function fecha(v: string | null | undefined) {
-  if (!v) return "—";
+  if (!v) return "Fecha sin registrar";
   const d = new Date(v);
-  return isNaN(d.getTime()) ? "—" : d.toLocaleString("es-CL", {
+  return isNaN(d.getTime()) ? "Fecha sin registrar" : d.toLocaleString("es-CL", {
     day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
   });
 }
@@ -55,8 +50,10 @@ function fecha(v: string | null | undefined) {
 // ─── Redactar ────────────────────────────────────────────────────────────────
 
 function Redactar({ onEnviado }: { onEnviado: () => void }) {
-  const { data: sessions } = useListSessions({ query: { queryKey: getListSessionsQueryKey() } });
-  const { data: members } = useListMembers({ query: { queryKey: getListMembersQueryKey() } });
+  const sessionsQuery = useListSessions({ query: { queryKey: getListSessionsQueryKey() } });
+  const membersQuery = useListMembers({ query: { queryKey: getListMembersQueryKey() } });
+  const { data: sessions } = sessionsQuery;
+  const { data: members } = membersQuery;
   const enviar = useSendMessage();
   const { toast } = useToast();
 
@@ -114,21 +111,28 @@ function Redactar({ onEnviado }: { onEnviado: () => void }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 border border-gray-300 bg-white p-5">
+    <form onSubmit={submit} className="space-y-8 border-y border-border py-3">
+      <h2 className="text-xl font-bold">Redactar mensaje</h2>
+      {(sessionsQuery.isLoading || membersQuery.isLoading) && <p role="status">Cargando plenos e integrantes…</p>}
+      {(sessionsQuery.isError || membersQuery.isError) && (
+        <div role="alert" className="space-y-3">
+          <p>No se pudieron cargar los plenos o la nómina de destinatarios.</p>
+          <Button type="button" variant="outline" onClick={() => { void sessionsQuery.refetch(); void membersQuery.refetch(); }}>Reintentar</Button>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label>Tipo de mensaje</Label>
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="text-sm font-medium">Tipo de mensaje</legend>
           <div className="grid gap-1.5">
             {TIPOS.map((t) => (
-              <button key={t.value} type="button" onClick={() => setKind(t.value)}
-                className={`border p-2.5 text-left transition-colors ${
-                  kind === t.value ? "border-gray-900 bg-gray-50" : "border-gray-300 hover:border-gray-500"}`}>
+              <button key={t.value} type="button" onClick={() => setKind(t.value)} aria-pressed={kind === t.value}
+                className="min-h-11 cursor-pointer border border-input p-3 text-left hover:bg-muted aria-pressed:border-foreground aria-pressed:bg-muted">
                 <div className="text-sm font-semibold">{t.label}</div>
-                <div className="text-[11px] leading-snug text-muted-foreground">{t.desc}</div>
+                <div className="text-xs leading-snug text-muted-foreground">{t.desc}</div>
               </button>
             ))}
           </div>
-        </div>
+        </fieldset>
 
         <div className="space-y-4">
           <div className="space-y-2">
@@ -142,7 +146,7 @@ function Redactar({ onEnviado }: { onEnviado: () => void }) {
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-[11px] leading-snug text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               Asociarlo a un pleno permite que las justificaciones aceptadas queden en su acta.
             </p>
           </div>
@@ -156,14 +160,14 @@ function Redactar({ onEnviado }: { onEnviado: () => void }) {
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label>Destinatarios <span className="font-normal text-muted-foreground">· {cuantos} personas</span></Label>
+      <fieldset className="min-w-0 space-y-3">
+        <legend className="text-sm font-medium">Destinatarios <span className="font-normal text-muted-foreground">· {cuantos} personas</span></legend>
+        {members && !activos.length && <p className="text-sm text-muted-foreground">No hay miembres activos. Revisa la nómina en Integrantes.</p>}
         <div className="flex flex-wrap gap-1.5">
           {([["todos", "Todo el pleno"], ["grupos", "Por estamento"], ["personas", "Elegir personas"]] as const)
             .map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setModo(k)}
-                className={`border px-3 py-1.5 text-xs font-semibold ${
-                  modo === k ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 hover:border-gray-500"}`}>
+              <button key={k} type="button" onClick={() => setModo(k)} aria-pressed={modo === k}
+                className="min-h-11 cursor-pointer border border-input px-3 text-xs font-semibold hover:bg-muted aria-pressed:border-foreground aria-pressed:bg-muted">
                 {l}
               </button>
             ))}
@@ -175,11 +179,10 @@ function Redactar({ onEnviado }: { onEnviado: () => void }) {
               const on = grupos.includes(g);
               const n = activos.filter((m) => m.group === g).length;
               return (
-                <button key={g} type="button"
+                <button key={g} type="button" aria-pressed={on}
                   onClick={() => setGrupos((p) => on ? p.filter((x) => x !== g) : [...p, g])}
-                  className={`border px-3 py-1 text-xs ${
-                    on ? "border-gray-900 bg-gray-100 font-semibold" : "border-gray-300"}`}>
-                  {g} <span className="tabular-nums text-muted-foreground">{n}</span>
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-input px-3 text-xs hover:bg-muted aria-pressed:border-foreground aria-pressed:font-semibold">
+                  <ShapeMark estamento={estamentoOf(g)} />{g} <span className="tabular-nums text-muted-foreground">{n}</span>
                 </button>
               );
             })}
@@ -188,17 +191,17 @@ function Redactar({ onEnviado }: { onEnviado: () => void }) {
 
         {modo === "personas" && (
           <div className="space-y-2 pt-1">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={busca} onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar por nombre o facultad…" className="rounded-none pl-9" />
+            <div>
+              <Label htmlFor="recipient-search">Buscar por nombre o facultad</Label>
+              <Input id="recipient-search" className="mt-1" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
             </div>
-            <div className="max-h-52 overflow-y-auto border border-gray-300">
+            <div className="max-h-52 overflow-y-auto border-y border-border">
+              {members && !filtrados.length && <p className="py-3 text-sm">No hay coincidencias. Cambia la búsqueda.</p>}
               {filtrados.map((m) => {
                 const on = personas.includes(m.id);
                 return (
                   <label key={m.id}
-                    className="flex cursor-pointer items-center gap-2.5 border-b border-gray-100 px-3 py-1.5 text-sm last:border-b-0 hover:bg-gray-50">
+                    className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 border-b border-border px-3 py-3 text-sm last:border-b-0 hover:bg-muted">
                     <input type="checkbox" checked={on}
                       onChange={() => setPersonas((p) => on ? p.filter((x) => x !== m.id) : [...p, m.id])} />
                     <span className="flex-1">{m.displayName}</span>
@@ -209,7 +212,7 @@ function Redactar({ onEnviado }: { onEnviado: () => void }) {
             </div>
           </div>
         )}
-      </div>
+      </fieldset>
 
       <div className="space-y-2">
         <Label htmlFor="msg-subject">Asunto</Label>
@@ -247,8 +250,8 @@ function Respuestas({ mensaje }: { mensaje: AdminMessage }) {
           queryClient.invalidateQueries({ queryKey: getListAdminMessagesQueryKey() });
           toast({
             title: review === "aceptada"
-              ? `Justificación aceptada — ${r.name} queda con Inasistencia Justificada`
-              : `Justificación rechazada — ${r.name}`,
+              ? `Justificación aceptada para ${r.name}`
+              : `Justificación rechazada para ${r.name}`,
           });
         },
         onError: (err) => toast({
@@ -270,45 +273,41 @@ function Respuestas({ mensaje }: { mensaje: AdminMessage }) {
     <div className="space-y-4">
       {justificadas.length > 0 && (
         <div>
-          <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-orange-700">
+          <h3 className="mb-3 text-lg font-bold">
             Justificaciones ({justificadas.length})
-          </div>
-          <div className="space-y-2">
+          </h3>
+          <div className="divide-y divide-border">
             {justificadas.map((r) => (
-              <div key={r.userId} className={`border border-l-[3px] p-3 ${
-                r.review === "aceptada" ? "border-l-lime-600 bg-lime-50/50"
-                : r.review === "rechazada" ? "border-l-red-600 bg-red-50/50"
-                : "border-l-orange-500"}`}>
+              <div key={r.userId} className="py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold">{r.name}</span>
-                  <span className="text-[11px] text-muted-foreground">{fecha(r.repliedAt)}</span>
+                  <span className="text-xs text-muted-foreground">{fecha(r.repliedAt)}</span>
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   {r.group} {r.faculty && `· ${r.faculty}`} · ponderación {r.weight}
                 </div>
                 {r.replyReason && (
-                  <p className="mt-2 border border-gray-200 bg-white p-2.5 text-sm leading-relaxed">
+                  <p className="mt-3 break-words text-sm leading-relaxed">
                     {r.replyReason}
                   </p>
                 )}
                 {r.review === "pendiente" || r.review === null ? (
-                  <div className="mt-2.5 flex gap-2">
-                    <Button size="sm" className="rounded-none bg-lime-700 hover:bg-lime-800"
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" aria-label={"Aceptar justificación de " + r.name}
                       disabled={revisar.isPending} onClick={() => resolver(r, "aceptada")}>
                       <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Aceptar
                     </Button>
-                    <Button size="sm" variant="outline" className="rounded-none"
+                    <Button size="sm" variant="outline" aria-label={"Rechazar justificación de " + r.name}
                       disabled={revisar.isPending} onClick={() => resolver(r, "rechazada")}>
                       <XCircle className="mr-1.5 h-3.5 w-3.5" /> Rechazar
                     </Button>
                   </div>
                 ) : (
                   <div className="mt-2 flex items-center gap-2">
-                    <span className={`px-2 py-0.5 text-[10px] font-bold tracking-wider text-white ${
-                      r.review === "aceptada" ? "bg-lime-700" : "bg-red-700"}`}>
-                      {r.review === "aceptada" ? "ACEPTADA" : "RECHAZADA"}
+                    <span className="text-xs font-semibold">
+                      {r.review === "aceptada" ? "Aceptada" : "Rechazada"}
                     </span>
-                    <button className="text-[11px] font-semibold text-blue-700 underline"
+                    <button type="button" aria-label={"Cambiar resolución de " + r.name} disabled={revisar.isPending} className="min-h-11 cursor-pointer text-xs font-semibold text-primary underline"
                       onClick={() => resolver(r, r.review === "aceptada" ? "rechazada" : "aceptada")}>
                       Cambiar
                     </button>
@@ -323,28 +322,28 @@ function Respuestas({ mensaje }: { mensaje: AdminMessage }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-3">
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-lime-700">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <MapPin className="h-3.5 w-3.5" /> Presencial ({presenciales.length})
             </div>
             <div className="flex flex-wrap gap-1">
               {presenciales.length === 0
                 ? <span className="text-xs text-muted-foreground">Nadie todavía.</span>
                 : presenciales.map((r) => (
-                    <span key={r.userId} className="border border-lime-300 bg-lime-50 px-2 py-0.5 text-xs">
+                    <span key={r.userId} className="border border-border px-2 py-1 text-xs">
                       {r.name}
                     </span>
                   ))}
             </div>
           </div>
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
-              <Wifi className="h-3.5 w-3.5" /> Online ({enLinea.length})
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <Wifi className="h-3.5 w-3.5" /> En línea ({enLinea.length})
             </div>
             <div className="flex flex-wrap gap-1">
               {enLinea.length === 0
                 ? <span className="text-xs text-muted-foreground">Nadie todavía.</span>
                 : enLinea.map((r) => (
-                    <span key={r.userId} className="border border-blue-300 bg-blue-50 px-2 py-0.5 text-xs">
+                    <span key={r.userId} className="border border-border px-2 py-1 text-xs">
                       {r.name}
                     </span>
                   ))}
@@ -352,14 +351,14 @@ function Respuestas({ mensaje }: { mensaje: AdminMessage }) {
           </div>
         </div>
         <div>
-          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="mb-2 text-sm font-semibold">
             Sin responder ({sinResponder.length})
           </div>
           <div className="flex flex-wrap gap-1">
             {sinResponder.length === 0
               ? <span className="text-xs text-muted-foreground">Todes respondieron.</span>
               : sinResponder.map((r) => (
-                  <span key={r.userId} className="border border-gray-300 px-2 py-0.5 text-xs text-muted-foreground">
+                  <span key={r.userId} className="border border-border px-2 py-1 text-xs text-muted-foreground">
                     {r.name}
                   </span>
                 ))}
@@ -373,7 +372,7 @@ function Respuestas({ mensaje }: { mensaje: AdminMessage }) {
 // ─── Página ──────────────────────────────────────────────────────────────────
 
 export default function AdminMessages() {
-  const { data: mensajes, isLoading } = useListAdminMessages({
+  const { data: mensajes, isLoading, isError, refetch } = useListAdminMessages({
     query: { refetchInterval: liveQueryInterval, queryKey: getListAdminMessagesQueryKey() },
   });
   const queryClient = useQueryClient();
@@ -383,26 +382,24 @@ export default function AdminMessages() {
 
   return (
     <AppLayout>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-gray-800 pb-4">
+      <div className="space-y-8">
+        <h1 className="border-b-2 border-foreground pb-3 text-3xl font-bold">Mensajería plenaria</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold">
-              <Mail className="h-6 w-6" /> Mensajería Plenaria
-            </h1>
             <p className="text-sm text-muted-foreground">
               Citaciones y avisos al pleno, con sus respuestas.
             </p>
           </div>
-          <Button className="rounded-none" onClick={() => setRedactando((v) => !v)}>
+          <Button aria-expanded={redactando} onClick={() => setRedactando((v) => !v)}>
             {redactando ? <><X className="mr-2 h-4 w-4" /> Cancelar</> : <><Plus className="mr-2 h-4 w-4" /> Nuevo mensaje</>}
           </Button>
         </div>
 
         {pendientes > 0 && (
-          <div className="flex items-start gap-2.5 border border-l-4 border-l-orange-500 bg-orange-50/60 p-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />
+          <div className="flex items-start gap-3 border-y border-border py-3">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="text-sm">
-              <b className="text-orange-900">
+              <b>
                 {pendientes} justificación{pendientes !== 1 ? "es" : ""} por revisar
               </b>
               <p className="text-xs text-muted-foreground">
@@ -419,33 +416,37 @@ export default function AdminMessages() {
         }} />}
 
         {isLoading ? (
-          <div className="flex justify-center py-12"><Spinner /></div>
+          <p role="status">Cargando mensajes enviados…</p>
+        ) : isError && !mensajes ? (
+          <div role="alert" className="space-y-3">
+            <p>No se pudieron cargar los mensajes enviados.</p>
+            <Button variant="outline" onClick={() => void refetch()}>Reintentar</Button>
+          </div>
         ) : (mensajes ?? []).length === 0 ? (
-          <div className="border border-dashed border-gray-400 p-12 text-center">
-            <Mail className="mx-auto mb-3 h-8 w-8 text-muted-foreground opacity-40" />
+          <div className="border-t border-border py-3">
             <p className="font-semibold">No has enviado mensajes todavía</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Usa «Nuevo mensaje» para citar al pleno o enviar un aviso.
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <section className="divide-y divide-border border-y border-border">
+            <h2 className="py-3 text-xl font-bold">Mensajes enviados</h2>
             {(mensajes ?? []).map((m) => {
-              const tipo = ETIQUETA_TIPO[m.kind] ?? ETIQUETA_TIPO.informativo;
               return (
-                <details key={m.id} className="border border-gray-300 bg-white">
-                  <summary className="flex cursor-pointer select-none flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50">
+                <details key={m.id}>
+                  <summary className="min-h-11 cursor-pointer py-3 hover:bg-muted">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`px-2 py-0.5 text-[10px] font-bold tracking-wider text-white ${tipo.clase}`}>
-                          {tipo.label}
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          {m.kind === "citacion" ? "Citación" : "Informativo"}
                         </span>
-                        <span className="text-sm font-bold">{m.subject}</span>
+                        <span className="break-words text-lg font-bold">{m.subject}</span>
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                         <span>{fecha(m.createdAt)}</span>
                         {m.sessionTitle
-                          ? <span className="font-semibold text-violet-700">{m.sessionTitle}</span>
+                          ? <span className="font-semibold">{m.sessionTitle}</span>
                           : <span>Extra-pleno</span>}
                         <span className="flex items-center gap-1"><Users className="h-3 w-3" />{m.total} destinatarios</span>
                         {m.replyDeadline && (
@@ -454,38 +455,38 @@ export default function AdminMessages() {
                       </div>
                     </div>
                     {m.kind === "citacion" && (
-                      <div className="flex shrink-0 flex-wrap gap-1.5 text-[11px] font-bold">
-                        <span className="border border-lime-300 bg-lime-50 px-2 py-0.5 text-lime-800">
+                      <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold">
+                        <span>
                           {m.presenciales} presencial
                         </span>
-                        <span className="border border-blue-300 bg-blue-50 px-2 py-0.5 text-blue-800">
-                          {m.online} online
+                        <span>
+                          {m.online} en línea
                         </span>
-                        <span className="border border-orange-300 bg-orange-50 px-2 py-0.5 text-orange-800">
+                        <span>
                           {m.justificadas} justifican
                         </span>
-                        <span className="border border-gray-300 px-2 py-0.5 text-muted-foreground">
+                        <span>
                           {m.sinResponder} sin responder
                         </span>
                         {(m.pendientesRevision ?? 0) > 0 && (
-                          <span className="bg-orange-600 px-2 py-0.5 text-white">
+                          <span>
                             {m.pendientesRevision} por revisar
                           </span>
                         )}
                       </div>
                     )}
                   </summary>
-                  <div className="space-y-4 border-t border-gray-200 p-4">
-                    <p className="whitespace-pre-line border-l-[3px] border-gray-300 bg-gray-50 px-3 py-2 text-sm leading-relaxed">
+                  <div className="space-y-8 border-t border-border py-3">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                       {m.body}
                     </p>
                     {m.kind === "citacion" && (
-                      <div className="flex items-center gap-2 border border-gray-300 bg-white px-3 py-2 text-sm">
+                      <div className="flex flex-wrap items-center gap-2 border-y border-border py-3 text-sm">
                         <Scale className="h-4 w-4 text-muted-foreground" />
                         <span className="text-muted-foreground">Ponderación comprometida</span>
                         <b className="tabular-nums">{(m.pesoConfirmado ?? 0).toFixed(2)}</b>
                         <span className="text-xs text-muted-foreground">
-                          — proyección, no asistencia registrada
+                          Proyección, no asistencia registrada
                         </span>
                       </div>
                     )}
@@ -493,15 +494,13 @@ export default function AdminMessages() {
                       ? <Respuestas mensaje={m} />
                       : (
                         <div>
-                          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                          <div className="mb-2 text-sm font-semibold">
                             Leído por {m.leidos} de {m.total}
                           </div>
                           <div className="flex flex-wrap gap-1">
                             {(m.recipients ?? []).map((r) => (
-                              <span key={r.userId}
-                                className={`border px-2 py-0.5 text-xs ${
-                                  r.readAt ? "border-lime-300 bg-lime-50" : "border-gray-300 text-muted-foreground"}`}>
-                                {r.name}
+                              <span key={r.userId} className="border border-border px-2 py-1 text-xs">
+                                {r.name} · {r.readAt ? "Leído" : "Sin leer"}
                               </span>
                             ))}
                           </div>
@@ -511,7 +510,7 @@ export default function AdminMessages() {
                 </details>
               );
             })}
-          </div>
+          </section>
         )}
       </div>
     </AppLayout>

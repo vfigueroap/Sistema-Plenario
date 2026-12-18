@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
 export function EditTopicTitleDialog({
@@ -50,15 +50,16 @@ export function EditTopicTitleDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label="Editar título de la moción">
-          <Pencil className="h-4 w-4" />
+        <Button size="icon" variant="ghost" aria-label={`Editar la moción ${topic.title}`}>
+          <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Editar moción</DialogTitle>
+          <DialogDescription>Cambia el título o el detalle. No modifica los votos ya emitidos.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={save} className="space-y-3">
+        <form onSubmit={save} className="space-y-4">
           <div className="space-y-1">
             <Label htmlFor={`topic-title-${topic.id}`}>Título</Label>
             <Input id={`topic-title-${topic.id}`} value={title} onChange={(e) => setTitle(e.target.value)} required />

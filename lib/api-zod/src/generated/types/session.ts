@@ -15,7 +15,7 @@ export interface Session {
   /** @nullable */
   scheduledAt?: string | null;
   status: SessionStatus;
-  sessionCode: string;
+  sessionCode?: string;
   /** @nullable */
   meetingLink?: string | null;
   /** @nullable */

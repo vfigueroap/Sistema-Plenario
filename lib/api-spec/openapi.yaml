@@ -1587,7 +1587,7 @@ components:
 
     Session:
       type: object
-      required: [id, title, status, sessionCode, speakingRoundOpen, createdAt]
+      required: [id, title, status, speakingRoundOpen, createdAt]
       properties:
         id:
           type: integer
@@ -1602,6 +1602,7 @@ components:
           enum: [abierta, cerrada]
         sessionCode:
           type: string
+          description: Solo se entrega a administración.
         meetingLink:
           type: ["string", "null"]
         actaObjectPath:
@@ -1623,7 +1624,7 @@ components:
 
     SessionDetail:
       type: object
-      required: [id, title, status, sessionCode, speakingRoundOpen, createdAt, attendanceCount, topicsCount]
+      required: [id, title, status, speakingRoundOpen, createdAt, attendanceCount, topicsCount]
       properties:
         id:
           type: integer

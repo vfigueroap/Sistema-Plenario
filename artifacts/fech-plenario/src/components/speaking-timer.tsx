@@ -28,17 +28,11 @@ export function SpeakingTimer({ turn, className = "" }: { turn: SpeakingTurn; cl
   }, [isLive]);
 
   const remaining = computeRemaining(turn, now);
-  const overtime = remaining < 0;
-  const color = overtime
-    ? "text-red-600"
-    : turn.status === "hablando"
-      ? isLive
-        ? "text-lime-600"
-        : "text-amber-600"
-      : "text-muted-foreground";
+  // El signo menos ya dice que se excedió; el color solo lo refuerza.
+  const color = remaining < 0 ? "text-destructive" : isLive || turn.status !== "hablando" ? "text-foreground" : "text-muted-foreground";
 
   return (
-    <span className={`font-mono font-semibold tabular-nums ${color} ${className}`}>
+    <span className={`font-display font-bold tabular-nums ${color} ${className}`}>
       {format(remaining)}
     </span>
   );

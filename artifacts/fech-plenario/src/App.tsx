@@ -16,6 +16,7 @@ const MemberHistory = lazy(() => import("@/pages/member/history"));
 const MemberMessages = lazy(() => import("@/pages/member/messages"));
 const Settings = lazy(() => import("@/pages/settings"));
 const ForgotPassword = lazy(() => import("@/pages/forgot-password"));
+const NotFound = lazy(() => import("@/pages/not-found"));
 const PublicHome = lazy(() => import("@/pages/public-home"));
 
 const queryClient = new QueryClient({
@@ -73,7 +74,7 @@ function App() {
             <Route path="/" component={PublicHome} />
 
             <Route>
-              <div className="flex h-screen items-center justify-center">No encontrado</div>
+              <NotFound />
             </Route>
           </Switch>
           </Suspense>
